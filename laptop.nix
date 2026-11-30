@@ -63,6 +63,10 @@
   };
 
   hardware.bluetooth.enable = true;
+  # Galaxy Buds forget our LE bond (Pixel takes it?), so LE connects die with "PIN or Key Missing".
+  # Experimental exposes Device1.PreferredBearer; once (bluetoothctl bearer hangs):
+  #   busctl set-property org.bluez /org/bluez/hci0/dev_24_24_B7_3B_8F_5E org.bluez.Device1 PreferredBearer s bredr
+  hardware.bluetooth.settings.General.Experimental = true;
 
   # Lock the screen when the phone walks away (RSSI offset below threshold, or unreachable)
   # ponytail: hcitool is deprecated; an open PAN (tethering) link keeps the phone from dropping the connection
