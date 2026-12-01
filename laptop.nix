@@ -137,6 +137,13 @@
 
   # Auto tune performance
   powerManagement.powertop.enable = true;
+  # MT7922 (mt7921e) goes deaf (auth timeouts on every AP, reboot to fix) with
+  # PCIe runtime PM/ASPM + wifi powersave. Exempt it from powertop's auto-tune.
+  powerManagement.powertop.postStart = ''
+    echo on > /sys/bus/pci/devices/0000:02:00.0/power/control
+  '';
+  boot.extraModprobeConfig = "options mt7921e disable_aspm=1";
+  networking.networkmanager.wifi.powersave = false;
 
   # Use the power daemon thingie in Gnome
   # services.tlp.enable = false;
