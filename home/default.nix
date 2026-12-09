@@ -245,6 +245,7 @@ rec {
       o.bind("SUPER + SHIFT + Page_Up", "Window to previous desktop", hl.dsp.window.move({ workspace = "r-1" }))
       o.bind("SUPER + SHIFT + Page_Down", "Window to next desktop", hl.dsp.window.move({ workspace = "r+1" }))
       o.bind("${H}R", "Home folder", "omarchy-launch-nautilus")
+      o.bind("${H}P", "Screenshot", "omarchy-capture-screenshot") -- keyd Macro+R (Colemak P), like GNOME
       o.bind("SUPER + I", "Lock", "omarchy-system-lock")
       o.bind("CTRL + ALT + SPACE", "Search apps", "omarchy-menu toggle apps")
       o.bind("${H}V", "Clipboard history", "omarchy-shell shell toggle omarchy.clipboard")
