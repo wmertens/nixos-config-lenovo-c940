@@ -151,6 +151,7 @@ rec {
     # Run only form
     # =============
 
+
     # Search emoji/unicode, typed into the focused window via the typer@wout extension
     <Super>period,${pkgs.wout-scripts}/bin/emoji
 
@@ -162,6 +163,8 @@ rec {
     # open devdocs.io in a new chrome app window (should only open one but can't find how to do that)
     <Super><Ctrl><Alt><Shift>D,${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=ahiigpfcghkbjfcibpojancebdfjmoop,chrome-ahiigpfcghkbjfcibpojancebdfjmoop-Default,DevDocs
     # --app=https://devdocs.io
+    # keyd sends this for KF+D
+    <Super><Ctrl><Alt><Shift>C,${pkgs.google-chrome}/bin/google-chrome-stable,google-chrome
     <Super><Ctrl><Alt><Shift>W,${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=hnpfjngllnobngcgfapefoaidbinmjnm,chrome-hnpfjngllnobngcgfapefoaidbinmjnm-Default,WhatsApp
     <Super><Ctrl><Alt><Shift>B,${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=fmpnliohjhemenmnlpbfagaolkdacoja,/^chrome-fmpnliohjhemenmnlpbfagaolkdacoja-/,
     <Super><Ctrl><Alt>A,${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=cinhimbnkkaeohfgghhklpknlkffjgod,chrome-cinhimbnkkaeohfgghhklpknlkffjgod-Default,YouTube Music
@@ -169,6 +172,134 @@ rec {
     # Blank lines are allowed. Line starting with "#" means a comment.
     # Now delete these shortcuts and put here yours.
     # How to know wm_class? Alt+f2, lg, "windows" tab (at least on Ubuntu 17.10)
+  '';
+
+  # Hyprland (omnixy boot entry): the run-or-raise shortcuts above, cycling via the raise script.
+  # omnixy only seeds ~/.config/hypr files that are missing, so it leaves these alone.
+  # force: `omarchy refresh hyprland` replaces these with its templates; a switch puts them back
+  home.file.".config/hypr/bindings.lua".force = true;
+  home.file.".config/hypr/bindings.lua".text =
+    let
+      H = "SUPER + CTRL + ALT + SHIFT + ";
+      raise = "${pkgs.wout-scripts}/bin/raise";
+      chrome = app: "${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=${app}";
+      bind = keys: desc: cmd: ''o.bind("${keys}", "${desc}", [[${cmd}]])'';
+      sole = keys: desc: class: cmd: bind keys desc "${raise} '${class}' ${cmd}";
+      overlay = keys: name: app: ''overlay("${keys}", "${name}", "chrome-${app}-Default", [[${chrome app}]])'';
+    in
+    ''
+      -- managed by home-manager
+      ${sole "${H}T" "Terminal" "ghostty" "ghostty"}
+      ${sole "${H}K" "Code" "^code$" "code"}
+      ${sole "${H}B" "Claude" "^chrome-fmpnliohjhemenmnlpbfagaolkdacoja-" (chrome "fmpnliohjhemenmnlpbfagaolkdacoja")}
+      ${sole "${H}Q" "SQLite" "sqlitebrowser" "sqlitebrowser"}
+      ${sole "${H}A" "System monitor" "SystemMonitor" "${pkgs.gnome-system-monitor}/bin/gnome-system-monitor"}
+      ${sole "${H}D" "DevDocs" "^chrome-ahiigpfcghkbjfcibpojancebdfjmoop-Default$" (chrome "ahiigpfcghkbjfcibpojancebdfjmoop")}
+      -- overlays: each app lives on its own special workspace; the key pops it over the current desktop and hides it again
+      local function overlay(keys, name, class, cmd)
+        hl.window_rule({ match = { class = "^" .. class .. "$" }, workspace = "special:" .. name })
+        o.bind(keys, name .. " (overlay)", function()
+          if #hl.get_windows({ class = class }) > 0 then
+            hl.dispatch(hl.dsp.workspace.toggle_special(name))
+          else
+            hl.exec_cmd(cmd)
+          end
+        end)
+      end
+      ${overlay "${H}W" "whatsapp" "hnpfjngllnobngcgfapefoaidbinmjnm"}
+      ${overlay "SUPER + CTRL + ALT + A" "youtube-music" "cinhimbnkkaeohfgghhklpknlkffjgod"}
+      ${sole "${H}C" "Chrome" "^google-chrome$" "${pkgs.google-chrome}/bin/google-chrome-stable"}
+      ${bind "${H}G" "Slack" "${pkgs.wout-scripts}/bin/slack-tab"}
+      ${bind "SUPER + PERIOD" "Emoji" "${pkgs.wout-scripts}/bin/emoji"}
+
+      -- GNOME shortcuts (dconf) carried over
+      -- Window cycling in a fixed order (when each window opened). Omarchy's Alt+Tab raises the window it
+      -- focuses, which reorders Hyprland's window list, so going backwards ping-pongs between two windows.
+      local function cycle(step, same_app)
+        return function()
+          local cur = hl.get_active_window()
+          if not cur or not cur.workspace then return end
+          local ws = {}
+          for _, w in ipairs(cur.workspace:get_windows()) do
+            if w.mapped and (not same_app or w.class == cur.class) then table.insert(ws, w) end
+          end
+          table.sort(ws, function(a, b) return tonumber(a.stable_id, 16) < tonumber(b.stable_id, 16) end)
+          for i, w in ipairs(ws) do
+            if w.address == cur.address then
+              hl.dispatch(hl.dsp.focus({ window = "address:" .. ws[(i - 1 + step) % #ws + 1].address }))
+              hl.dispatch(hl.dsp.window.bring_to_top())
+              return
+            end
+          end
+        end
+      end
+      -- keyd app layer: m/. previous/next window, u/o previous/next window of the same app (GNOME's Alt+`)
+      for _, k in ipairs({ "ALT + TAB", "ALT + SHIFT + TAB" }) do hl.unbind(k) end
+      o.bind("ALT + TAB", "Next window", cycle(1))
+      o.bind("ALT + SHIFT + TAB", "Previous window", cycle(-1))
+      o.bind("ALT + grave", "Next window of app", cycle(1, true))
+      o.bind("ALT + SHIFT + grave", "Previous window of app", cycle(-1, true))
+      -- desktops, as GNOME's defaults (keyd wm layer: d+f+a then u/o, m/.); r±1 may open a new empty one
+      o.bind("SUPER + Page_Up", "Previous desktop", hl.dsp.focus({ workspace = "r-1" }))
+      o.bind("SUPER + Page_Down", "Next desktop", hl.dsp.focus({ workspace = "r+1" }))
+      o.bind("SUPER + SHIFT + Page_Up", "Window to previous desktop", hl.dsp.window.move({ workspace = "r-1" }))
+      o.bind("SUPER + SHIFT + Page_Down", "Window to next desktop", hl.dsp.window.move({ workspace = "r+1" }))
+      o.bind("${H}R", "Home folder", "omarchy-launch-nautilus")
+      o.bind("SUPER + I", "Lock", "omarchy-system-lock")
+      o.bind("CTRL + ALT + SPACE", "Search apps", "omarchy-menu toggle apps")
+      o.bind("${H}V", "Clipboard history", "omarchy-shell shell toggle omarchy.clipboard")
+      o.bind("${H}J", "Notification history", "omarchy-shell notifications showHistory")
+
+      -- these replace omarchy's Emojis, idle-lock, nightlight and notification-silencing toggles (all in the omarchy menu)
+      for _, k in ipairs({ "E", "I", "N", "comma" }) do hl.unbind("SUPER + CTRL + " .. k) end
+
+      -- GNOME's keyboard move/resize: arrows, then Enter or Escape
+      local function arrows(fn)
+        for key, d in pairs({ LEFT = "left", RIGHT = "right", UP = "up", DOWN = "down" }) do
+          hl.bind(key, fn(d), { repeating = true })
+        end
+        hl.bind("RETURN", hl.dsp.submap("reset"))
+        hl.bind("ESCAPE", hl.dsp.submap("reset"))
+        hl.bind("catchall", hl.dsp.submap("reset")) -- any other key leaves, so it can't get stuck
+      end
+      local step = { left = { -50, 0 }, right = { 50, 0 }, up = { 0, -50 }, down = { 0, 50 } }
+      hl.define_submap("move", function() arrows(function(d) return hl.dsp.window.move({ direction = d }) end) end)
+      hl.define_submap("resize", function()
+        arrows(function(d) return hl.dsp.window.resize({ x = step[d][1], y = step[d][2], relative = true }) end)
+      end)
+      local function mode(name)
+        return function()
+          hl.dispatch(hl.dsp.submap(name))
+          hl.exec_cmd("omarchy-notification-send -u low '" .. name .. " window: arrows, any other key to stop'")
+        end
+      end
+      o.bind("SUPER + CTRL + E", "Move window (arrows, Esc)", mode("move"))
+      o.bind("SUPER + CTRL + comma", "Resize window (arrows, Esc)", mode("resize"))
+
+      o.bind("SUPER + CTRL + M", "Lower window", hl.dsp.window.alter_zorder({ mode = "bottom" }))
+      o.bind("SUPER + CTRL + slash", "Toggle maximized", hl.dsp.window.fullscreen({ mode = "maximized" }))
+      o.bind("SUPER + CTRL + N", "Window to the left", hl.dsp.window.move({ direction = "left" }))
+      o.bind("SUPER + CTRL + I", "Window to the right", hl.dsp.window.move({ direction = "right" }))
+      o.bind("SUPER + CTRL + ALT + M", "Minimize (to scratchpad, Super+S shows it)", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
+      for key, m in pairs({ E = "d", N = "l", I = "r", U = "u" }) do
+        o.bind("SUPER + CTRL + ALT + " .. key, "Window to monitor " .. m, hl.dsp.window.move({ monitor = m }))
+      end
+    '';
+  # Hyprland's default terminal (Super+Return, omarchy menus); omnixy's system default is foot
+  home.file.".config/hyprland-xdg-terminals.list".text = "com.mitchellh.ghostty.desktop\n";
+
+  home.file.".config/hypr/input.lua".force = true;
+  home.file.".config/hypr/input.lua".text = ''
+    -- managed by home-manager
+    -- Apple wireless keyboard has no NumLock key; with NumLock on, hid_apple turns UIOJKLM into a keypad.
+    -- natural scrolling for touchpad and mouse, as in GNOME (omarchy turns it off for the touchpad)
+    hl.config({ input = { numlock_by_default = false, natural_scroll = true, touchpad = { natural_scroll = true } } })
+
+    -- 3-finger swipe: next window (content follows the fingers, like the scrolling layout); 4-finger: workspaces
+    local function focus(d) return function() hl.dispatch(hl.dsp.focus({ direction = d })) end end
+    hl.gesture({ fingers = 3, direction = "left", action = focus("r") })
+    hl.gesture({ fingers = 3, direction = "right", action = focus("l") })
+    hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
   '';
 
   # Recolor the Claude app icon per Chrome profile so they're distinguishable from Default.
@@ -232,6 +363,7 @@ rec {
     brightnessctl
     rofi
     rofimoji
+    wtype # emoji typing on Hyprland
     lguf-brightness
     google-chrome
     firefox

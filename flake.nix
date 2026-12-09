@@ -14,6 +14,11 @@
       inputs.flake-compat.follows = "flake-compat";
     };
     flake-compat.url = "github:edolstra/flake-compat";
+    # Omarchy (Hyprland) desktop, as the "omnixy" boot entry (omnixy.nix)
+    omnixy = {
+      url = "github:TheArctesian/omnixy";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     pnpm-nix-provider = {
       url = "github:wmertens/pnpm-nix-provider";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -90,8 +95,12 @@
         else
           action=switch
         fi
+        # stay in the specialisation we're running (omnixy.nix writes the marker);
+        # a plain switch activates the default entry
+        spec=()
+        [ "$action" != boot ] && [ -e /etc/specialisation ] && spec=(--specialisation "$(cat /etc/specialisation)")
         set -x
-        sudo ${pkgs.nixos-rebuild}/bin/nixos-rebuild $action --flake ${flakePath} "$@"
+        sudo ${pkgs.nixos-rebuild}/bin/nixos-rebuild $action --flake ${flakePath} "''${spec[@]}" "$@"
         exitcode=$?
         set +x
         if [ $exitcode -eq 0 ]; then
@@ -114,6 +123,10 @@
               ./keyd-overload-timer.patch
               ./keyd-overload-roll.patch
             ];
+            # keyd.conf needs 33 layers (counting keyd's built-in ones); MAX_LAYERS only sizes arrays
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace src/config.h --replace-fail "MAX_LAYERS		32" "MAX_LAYERS		64"
+            '';
           });
           # swap file support, https://github.com/koverstreet/bcachefs-tools/pull/787
           # rebased onto v1.39.2; also patches the out-of-tree kernel module

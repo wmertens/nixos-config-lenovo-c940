@@ -123,7 +123,8 @@
         if [ -z "$r" ] || [ "$r" -lt "$T" ]; then n=$((n+1)); else n=0; fi
         if [ $n -eq 5 ]; then # 5x2s = 10s, rides out the phone's 60s link reset (~5s gap)
           gdbus call --session --dest org.gnome.ScreenSaver --object-path /org/gnome/ScreenSaver \
-            --method org.gnome.ScreenSaver.Lock || true
+            --method org.gnome.ScreenSaver.Lock ||
+            /run/current-system/sw/bin/omarchy-system-lock || true
         fi
       done
     '';

@@ -28,7 +28,8 @@
     playerctl
   ];
 
-  #programs.hyprland.enable = true;
+  # Extra boot entry with the Omarchy (Hyprland) desktop instead of GNOME
+  specialisation.omnixy.configuration = ./omnixy.nix;
 
   programs.steam.enable = true;
 

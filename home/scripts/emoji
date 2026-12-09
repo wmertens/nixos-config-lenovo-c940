@@ -1,5 +1,5 @@
 #!/bin/sh
-# Emoji/unicode picker: rofi grid, then typed into the focused window by the typer@wout gnome extension
+# Emoji/unicode picker: rofi grid, then typed into the focused window by the typer@wout gnome extension (wtype on Hyprland)
 # rofi's wayland backend needs layer-shell (wlr only), which GNOME lacks, so use its x11 backend as a normal window
 # Arrow keys move in the grid; Ctrl+b/f move the cursor in the query
 # ponytail: -dpi is a fixed guess for fractional scaling; tweak if the grid looks off
@@ -10,4 +10,5 @@ s=$(rofimoji --action print --skin-tone neutral --hidden-descriptions \
     general_punctuation currency_symbols \
   --selector rofi --selector-args "-x11 -normal-window -dpi 600 -kb-row-left Left -kb-row-right Right -kb-move-char-back Control+b -kb-move-char-forward Control+f -theme-str 'listview { columns: 10; lines: 10; }'") || exit
 sleep 0.2  # ponytail: let focus return to the target window after rofi closes
+[ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] && exec wtype -- "$s"
 exec gdbus call --session --dest org.gnome.Shell --object-path /org/wout/Typer --method org.wout.Typer.Type "$s" >/dev/null

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# raise <class-regex> <command...>: Hyprland run-or-raise, like the run-or-raise gnome extension.
+# Focuses the most recently used window whose class matches (case-insensitive); if a match already
+# has focus, jumps to the least recently used match instead, so repeated presses cycle through all.
+# Launches the command when nothing matches.
+p=$1
+shift
+w=$(hyprctl clients -j | jq -r --arg p "$p" '
+  [.[] | select(.class | test($p; "i"))]
+  | if any(.[]; .focusHistoryID == 0) then max_by(.focusHistoryID) else min_by(.focusHistoryID) end
+  | .address // empty')
+if [ -n "$w" ]; then
+  # Lua dispatcher (Hyprland with lua config), legacy one as fallback
+  hyprctl dispatch "hl.dsp.focus({ window = \"address:$w\" })" >/dev/null 2>&1 ||
+    hyprctl dispatch focuswindow "address:$w" >/dev/null
+else
+  exec setsid uwsm-app -- "$@"
+fi
