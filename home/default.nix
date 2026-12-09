@@ -171,14 +171,22 @@ rec {
     # How to know wm_class? Alt+f2, lg, "windows" tab (at least on Ubuntu 17.10)
   '';
 
-  # Hue-shift the Profile 6 Claude app icon so it's distinguishable from Default.
+  # Recolor the Claude app icon per Chrome profile so they're distinguishable from Default.
+  # hicolor PNGs = launcher/dock; Manifest Resources = window title-bar icon (needs Chrome restart).
   # Chrome regenerates these PNGs on app updates, dropping our comment tag, so we redo it then.
   home.activation.recolorClaudeIcon = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    for f in $HOME/.local/share/icons/hicolor/*/apps/chrome-fmpnliohjhemenmnlpbfagaolkdacoja-Profile_6.png; do
-      [ -e "$f" ] || continue
-      [ "$(${pkgs.imagemagick}/bin/magick identify -format %c "$f")" = recolored ] && continue
-      run ${pkgs.imagemagick}/bin/magick "$f" -modulate 100,100,40 -set comment recolored "$f"
-    done
+    app=fmpnliohjhemenmnlpbfagaolkdacoja
+    recolor() { # profile-dir modulate
+      local p="$1" m="$2"
+      for f in $HOME/.local/share/icons/hicolor/*/apps/chrome-$app-''${p// /_}.png \
+               "$HOME/.config/google-chrome/$p/Web Applications/Manifest Resources/$app"/{Icons,"Icons Maskable","Trusted Icons/Icons"}/*.png; do
+        [ -e "$f" ] || continue
+        [ "$(${pkgs.imagemagick}/bin/magick identify -format %c "$f")" = recolored ] && continue
+        run ${pkgs.imagemagick}/bin/magick "$f" -modulate "$m" -set comment recolored "$f"
+      done
+    }
+    recolor "Profile 6" 100,100,40   # purple
+    recolor "Profile 1" 100,130,135  # lime
   '';
 
   dconf.settings."org/gnome/shell/keybindings" = {
@@ -187,6 +195,12 @@ rec {
 
   dconf.settings."org/gnome/desktop/peripherals/touchpad" = {
     middle-click-emulation = true;
+  };
+
+  # Apple wireless keyboard has no NumLock key; with NumLock on, hid_apple turns UIOJKLM into a keypad.
+  dconf.settings."org/gnome/desktop/peripherals/keyboard" = {
+    remember-numlock-state = false;
+    numlock-state = false;
   };
 
   dconf.settings."org/gnome/desktop/interface" = {
