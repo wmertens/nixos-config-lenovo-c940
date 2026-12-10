@@ -305,6 +305,10 @@ rec {
 
     -- 3-finger swipe: next window (content follows the fingers, like the scrolling layout); 4-finger: workspaces
     local function focus(d) return function() hl.dispatch(hl.dsp.focus({ direction = d })) end end
+    -- Omarchy 4.6 (nixarchy) binds these swipes too, and Hyprland keeps the first one registered
+    for _, g in ipairs({ { 3, "left" }, { 3, "right" }, { 4, "left" }, { 4, "right" } }) do
+      hl.gesture({ fingers = g[1], direction = g[2], action = "unset" })
+    end
     hl.gesture({ fingers = 3, direction = "left", action = focus("r") })
     hl.gesture({ fingers = 3, direction = "right", action = focus("l") })
     hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
