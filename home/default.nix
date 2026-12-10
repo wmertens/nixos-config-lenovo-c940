@@ -296,6 +296,11 @@ rec {
     -- natural scrolling for touchpad and mouse, as in GNOME (omarchy turns it off for the touchpad)
     hl.config({ input = { numlock_by_default = false, natural_scroll = true, touchpad = { natural_scroll = true } } })
 
+    -- GNOME's cursor (Adwaita), a size up; without a theme Hyprland falls back to a small, low-contrast one
+    hl.env("XCURSOR_THEME", "Adwaita")
+    hl.env("XCURSOR_SIZE", "32")
+    hl.env("HYPRCURSOR_SIZE", "32")
+
     -- 3-finger swipe: next window (content follows the fingers, like the scrolling layout); 4-finger: workspaces
     local function focus(d) return function() hl.dispatch(hl.dsp.focus({ direction = d })) end end
     hl.gesture({ fingers = 3, direction = "left", action = focus("r") })
