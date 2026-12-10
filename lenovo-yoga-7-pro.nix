@@ -31,7 +31,9 @@ in {
   boot.initrd.clevis.enable = true;
   # uses tpm2 to unlock, generate with `clevis encrypt tpm2`
   boot.initrd.clevis.devices.${config.fileSystems."/".device}.secretFile =
-    ./disk-pw.jwe;
+    # its own store path: as ./disk-pw.jwe it is a file inside the flake source, whose path changes
+    # with every commit, and then every generation gets its own ~60 MB copy of the initrd on the ESP
+    builtins.path { path = ./disk-pw.jwe; name = "disk-pw.jwe"; };
 
   fileSystems."/" = {
     device = "/dev/disk/by-uuid/0ee58661-1e9f-4a10-9616-8350d5997c5f";
