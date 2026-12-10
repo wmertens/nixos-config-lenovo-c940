@@ -3,6 +3,8 @@
 let
   # app layer "," taps Super for GNOME's overview; on Hyprland (nixarchy) it opens Omarchy's Super+Space menu
   launch = if config.programs.hyprland.enable then "M-space" else "macro(leftmeta)";
+  # app layer "p": desktop overview, GNOME's or Hyprspace's (Hyper+O, bound in nixarchy.nix)
+  overview = if config.programs.hyprland.enable then "M-A-C-S-o" else "macro(leftmeta)";
 in
 {
   # make palm rejection work with keyd
@@ -23,7 +25,9 @@ in
         # sudo bash -c 'cd /etc/keyd; cp -H default.conf t;mv -f t default.conf; chown wmertens default.conf'
         # and then edit /etc/keyd/default.conf + restart keyd
         # (be sure to retain the ids section at the top!)
-        extraConfig = builtins.replaceStrings [ "__LAUNCH__" ] [ launch ] (builtins.readFile ./keyd.conf);
+        extraConfig = builtins.replaceStrings [ "__LAUNCH__" "__OVERVIEW__" ] [ launch overview ] (
+          builtins.readFile ./keyd.conf
+        );
       };
     };
   };
