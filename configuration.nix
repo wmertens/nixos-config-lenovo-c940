@@ -3,6 +3,7 @@
   pkgs,
   options,
   lib,
+  flakeInputs,
   ...
 }:
 {
@@ -224,4 +225,32 @@
   # ~60 MB of initrd per generation on a 950 MB ESP
   boot.loader.systemd-boot.configurationLimit = 5;
   boot.loader.efi.canTouchEfiVariables = true;
+
+  # The early-boot settings nixarchy (nixarchy.nix) adds, here too, so every boot entry shares one
+  # initrd on the ESP instead of an extra ~60 MB copy for nixarchy.
+  boot.plymouth = {
+    enable = true;
+    theme = "omarchy";
+    themePackages = [ flakeInputs.nixarchy.packages.${pkgs.stdenv.hostPlatform.system}.omarchy ];
+  };
+  hardware.cpu.intel.updateMicrocode = true;
+  # nixarchy sets this line itself, and a second copy would make its initrd differ again
+  boot.extraModprobeConfig = lib.mkIf (!(config.programs.nixarchy.enable or false)) "options usbcore autosuspend=-1";
+  # /bin and /usr/bin filled on demand, so #!/bin/bash and other FHS paths resolve (adds an initrd tmpfiles rule)
+  services.envfs.enable = true;
+  # nixarchy's initrd carries every storage/VM driver (for its installer images); it computes the list
+  # like this, from nixpkgs' all-hardware profile for our kernel
+  boot.initrd.availableKernelModules =
+    (lib.nixosSystem {
+      modules = [
+        {
+          nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
+          boot.loader.grub.device = "nodev";
+          fileSystems."/" = { device = "/dev/null"; fsType = "ext4"; };
+          system.stateVersion = config.system.stateVersion;
+          boot.kernelPackages = config.boot.kernelPackages;
+          hardware.enableAllHardware = true;
+        }
+      ];
+    }).config.boot.initrd.availableKernelModules;
 }
