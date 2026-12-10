@@ -1,5 +1,5 @@
-# Flea, Omarchy's file manager (https://github.com/thisisgm/flea), in the Hyprland entries
-# (omnixy.nix, nixarchy.nix). Packaged from upstream's release binaries by nixarchy-flea.
+# Flea, Omarchy's file manager (https://github.com/thisisgm/flea), in the nixarchy entry.
+# Packaged from upstream's release binaries by nixarchy-flea.
 { flakeInputs, lib, ... }:
 let
   H = "SUPER + CTRL + ALT + SHIFT + ";

@@ -176,8 +176,7 @@ rec {
     # How to know wm_class? Alt+f2, lg, "windows" tab (at least on Ubuntu 17.10)
   '';
 
-  # Hyprland (omnixy boot entry): the run-or-raise shortcuts above, cycling via the raise script.
-  # omnixy only seeds ~/.config/hypr files that are missing, so it leaves these alone.
+  # Hyprland (nixarchy boot entry): the run-or-raise shortcuts above, cycling via the raise script.
   # force: `omarchy refresh hyprland` replaces these with its templates; a switch puts them back
   home.file.".config/hypr/bindings.lua".force = true;
   home.file.".config/hypr/bindings.lua".text =
@@ -291,7 +290,7 @@ rec {
       -- Flea's keys (flea.nix), in the boot entries that have it
       pcall(require, "hypr.flea-binds")
     '';
-  # Hyprland's default terminal (Super+Return, omarchy menus); omnixy's system default is foot
+  # Hyprland's default terminal (Super+Return, omarchy menus)
   home.file.".config/hyprland-xdg-terminals.list".text = "com.mitchellh.ghostty.desktop\n";
 
   home.file.".config/hypr/input.lua".force = true;

@@ -14,11 +14,6 @@
       inputs.flake-compat.follows = "flake-compat";
     };
     flake-compat.url = "github:edolstra/flake-compat";
-    # Omarchy (Hyprland) desktop, as the "omnixy" boot entry (omnixy.nix)
-    omnixy = {
-      url = "github:TheArctesian/omnixy";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # Omarchy 4.6 vendored for NixOS, as the "nixarchy" boot entry (nixarchy.nix)
     nixarchy = {
       url = "github:olafkfreund/nixarchy/release";
@@ -127,7 +122,7 @@
         else
           action=switch
         fi
-        # stay in the specialisation we're running (omnixy.nix writes the marker);
+        # stay in the specialisation we're running (nixarchy.nix writes the marker);
         # a plain switch activates the default entry
         spec=()
         [ "$action" != boot ] && [ -e /etc/specialisation ] && spec=(--specialisation "$(cat /etc/specialisation)")

@@ -1,7 +1,7 @@
 # TODO add keyd group + palm rejection in nixpkgs; add support in stage1
 { config, ... }:
 let
-  # app layer "," taps Super for GNOME's overview; on Hyprland (omnixy/nixarchy) it opens Omarchy's Super+Space menu
+  # app layer "," taps Super for GNOME's overview; on Hyprland (nixarchy) it opens Omarchy's Super+Space menu
   launch = if config.programs.hyprland.enable then "M-space" else "macro(leftmeta)";
 in
 {

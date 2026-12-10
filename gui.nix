@@ -29,8 +29,6 @@
   ];
 
   # Extra boot entry with the Omarchy (Hyprland) desktop instead of GNOME
-  specialisation.omnixy.configuration = ./omnixy.nix;
-  # the same, vendored from current Omarchy by a different project; trying it against omnixy
   specialisation.nixarchy.configuration = ./nixarchy.nix;
 
   programs.steam.enable = true;

@@ -1,5 +1,4 @@
 # The "nixarchy" boot entry: Omarchy 4.6 vendored for NixOS, https://github.com/olafkfreund/nixarchy
-# Same idea as omnixy.nix (Omarchy 4.0.6); both share ~/.config.
 { flakeInputs, lib, pkgs, ... }:
 {
   imports = [
