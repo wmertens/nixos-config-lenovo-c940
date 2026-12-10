@@ -124,7 +124,13 @@
         if [ $n -eq 5 ]; then # 5x2s = 10s, rides out the phone's 60s link reset (~5s gap)
           gdbus call --session --dest org.gnome.ScreenSaver --object-path /org/gnome/ScreenSaver \
             --method org.gnome.ScreenSaver.Lock ||
-            /run/current-system/sw/bin/omarchy-system-lock || true
+            # Omarchy (Hyprland): it needs the session's PATH and variables, which this service,
+            # started at login before the compositor, doesn't have. uwsm puts them in the user manager.
+            (
+              eval "$(systemctl --user show-environment |
+                grep -E '^(PATH|OMARCHY_PATH|WAYLAND_DISPLAY|HYPRLAND_INSTANCE_SIGNATURE)=' | sed 's/^/export /')"
+              omarchy-system-lock
+            ) || true
         fi
       done
     '';
