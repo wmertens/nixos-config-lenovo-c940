@@ -193,7 +193,7 @@ rec {
       ${sole "${H}K" "Code" "^code$" "code"}
       ${sole "${H}B" "Claude" "^chrome-fmpnliohjhemenmnlpbfagaolkdacoja-" (chrome "fmpnliohjhemenmnlpbfagaolkdacoja")}
       ${sole "${H}Q" "SQLite" "sqlitebrowser" "sqlitebrowser"}
-      ${sole "${H}A" "System monitor" "SystemMonitor" "${pkgs.gnome-system-monitor}/bin/gnome-system-monitor"}
+      ${bind "${H}A" "System monitor" "omarchy-launch-or-focus-tui btop"}
       ${sole "${H}D" "DevDocs" "^chrome-ahiigpfcghkbjfcibpojancebdfjmoop-Default$" (chrome "ahiigpfcghkbjfcibpojancebdfjmoop")}
       -- overlays: each app lives on its own special workspace; the key pops it over the current desktop and hides it again
       local function overlay(keys, name, class, cmd)

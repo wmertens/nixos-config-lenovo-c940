@@ -22,7 +22,6 @@
     user = "wmertens";
     flake.path = "/home/wmertens/Projects/wout-config"; # what omarchy-update rebuilds
     flake.host = "wmertens-nixos";
-    preinstalls.enable = false; # LibreOffice, OBS, Kdenlive, Obsidian, ...
     features.plymouth = false; # leave the boot/disk-unlock prompt alone
   };
 }
