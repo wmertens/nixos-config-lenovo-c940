@@ -206,7 +206,11 @@ rec {
       end
       ${overlay "${H}W" "whatsapp" "hnpfjngllnobngcgfapefoaidbinmjnm"}
       ${overlay "SUPER + CTRL + ALT + A" "youtube-music" "cinhimbnkkaeohfgghhklpknlkffjgod"}
+      -- Omarchy's Hyper+C starts a screen recording; it's Chrome here
+      hl.unbind("SUPER + SHIFT + CTRL + ALT + C") -- Omarchy's modifier order; unbind matches it literally
       ${sole "${H}C" "Chrome" "^google-chrome$" "${pkgs.google-chrome}/bin/google-chrome-stable"}
+      -- raise Chrome and open a new tab (a freshly launched Chrome already has one, raise execs it then)
+      ${bind "${H}S" "Chrome: new tab" ''${raise} '^google-chrome$' ${pkgs.google-chrome}/bin/google-chrome-stable && hyprctl dispatch 'hl.dsp.send_shortcut({ mods = "CTRL", key = "T" })' ''}
       ${bind "${H}G" "Slack" "${pkgs.wout-scripts}/bin/slack-tab"}
       ${bind "SUPER + PERIOD" "Emoji" "${pkgs.wout-scripts}/bin/emoji"}
 
