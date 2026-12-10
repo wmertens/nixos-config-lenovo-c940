@@ -2,7 +2,10 @@
 # Same idea as omnixy.nix (Omarchy 4.0.6); both share ~/.config.
 { flakeInputs, lib, pkgs, ... }:
 {
-  imports = [ flakeInputs.nixarchy.nixosModules.nixarchy ];
+  imports = [
+    flakeInputs.nixarchy.nixosModules.nixarchy
+    ./flea.nix
+  ];
 
   # lets the `nixos` wrapper (flake.nix) switch back into this entry instead of the default
   environment.etc.specialisation.text = "nixarchy";

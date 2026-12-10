@@ -25,6 +25,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    # Flea, Omarchy's file manager, for the Hyprland entries (flea.nix)
+    nixarchy-flea = {
+      url = "github:olafkfreund/nixarchy-flea";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
     pnpm-nix-provider = {
       url = "github:wmertens/pnpm-nix-provider";
       inputs.nixpkgs.follows = "nixpkgs";

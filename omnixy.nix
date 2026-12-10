@@ -2,7 +2,10 @@
 # ponytail: omnixy pins omarchy 4.0.6 (upstream is at 4.6); `nix flake update omnixy` once it catches up.
 { flakeInputs, lib, ... }:
 {
-  imports = [ flakeInputs.omnixy.nixosModules.default ];
+  imports = [
+    flakeInputs.omnixy.nixosModules.default
+    ./flea.nix
+  ];
 
   # lets the `nixos` wrapper (flake.nix) switch back into this entry instead of the default
   environment.etc.specialisation.text = "omnixy";

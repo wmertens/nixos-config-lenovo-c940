@@ -287,6 +287,9 @@ rec {
       for key, m in pairs({ E = "d", N = "l", I = "r", U = "u" }) do
         o.bind("SUPER + CTRL + ALT + " .. key, "Window to monitor " .. m, hl.dsp.window.move({ monitor = m }))
       end
+
+      -- Flea's keys (flea.nix), in the boot entries that have it
+      pcall(require, "hypr.flea-binds")
     '';
   # Hyprland's default terminal (Super+Return, omarchy menus); omnixy's system default is foot
   home.file.".config/hyprland-xdg-terminals.list".text = "com.mitchellh.ghostty.desktop\n";
