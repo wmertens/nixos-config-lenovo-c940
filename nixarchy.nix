@@ -4,6 +4,8 @@
   imports = [
     flakeInputs.nixarchy.nixosModules.nixarchy
     ./flea.nix
+    # what nixarchy-apply copies in from ~/.config/nixarchy (the app picker's selection)
+    ./nixarchy-apps.nix
   ];
 
   # lets the `nixos` wrapper (flake.nix) switch back into this entry instead of the default
@@ -24,6 +26,8 @@
     enable = true;
     user = "wmertens";
     displayManager = false;
+    # this repo, for nixarchy-apply and omarchy-update (nh picks nixosConfigurations.<hostname>)
+    flake = "/home/wmertens/Projects/wout-config";
     localAi.enable = true;
   };
 
