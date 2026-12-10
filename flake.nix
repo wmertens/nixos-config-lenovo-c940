@@ -19,6 +19,12 @@
       url = "github:TheArctesian/omnixy";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Omarchy 4.6 vendored for NixOS, as the "nixarchy" boot entry (nixarchy.nix)
+    nixarchy = {
+      url = "github:olafkfreund/nixarchy/release";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
     pnpm-nix-provider = {
       url = "github:wmertens/pnpm-nix-provider";
       inputs.nixpkgs.follows = "nixpkgs";
