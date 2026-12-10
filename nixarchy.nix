@@ -25,9 +25,9 @@
     localAi.enable = true;
   };
 
-  # Our home belongs to the standalone home-manager (flake.nix, home/). A system-level Home Manager
-  # user here takes over its generation and deletes everything it linked (dotfiles, packages), so
-  # no Home Manager users in this entry. The theme engine is what would add one.
-  programs.nixarchyThemeEngine.enable = false;
-  home-manager.users = lib.mkForce { };
+  # nixarchy's part of the home, on top of ours (flake.nix)
+  home-manager.users.wmertens = {
+    imports = [ flakeInputs.nixarchy.homeManagerModules.nixarchy ];
+    programs.nixarchy.enable = true;
+  };
 }

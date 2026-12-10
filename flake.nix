@@ -65,6 +65,20 @@
         ];
       };
 
+      # The home config, for the system Home Manager (below) and the standalone fallback
+      homeModules = [
+        {
+          nix.registry.N = {
+            from = {
+              type = "indirect";
+              id = "N";
+            };
+            flake = nixpkgs;
+          };
+        }
+        ./home
+      ];
+
       # todo get the path programmatically. Needs to be the source, not the output path
       flakePath = "/home/wmertens/Projects/wout-config";
 
@@ -77,6 +91,12 @@
           function getLink() {
             realpath /nix/var/nix/profiles/per-user/$USER/profile
           }
+          # The system's Home Manager applies the home (each boot entry its own variant), so a
+          # switch is a system switch; a standalone one would activate the wrong variant.
+          if [ "$1" = switch ]; then
+            shift
+            exec ${nixos}/bin/nixos switch "$@"
+          fi
           prev=`getLink`
           ${realHM}/bin/home-manager --flake ${flakePath} "$@"
           exitcode=$?
@@ -182,6 +202,22 @@
           # detsys
           determinate.nixosModules.default
 
+          # The home, applied by the system in every boot entry (nixarchy.nix adds its part there), so
+          # each entry activates a complete home of its own at boot. Activating a generation deletes
+          # what the previous one linked and this one lacks, so the home must never be split up.
+          home-manager.nixosModules.home-manager
+          {
+            home-manager = {
+              useGlobalPkgs = true;
+              extraSpecialArgs = { inherit flakeInputs system; };
+              backupFileExtension = "hmbak";
+              users.${username} = {
+                imports = homeModules;
+                home.stateVersion = "23.11";
+              };
+            };
+          }
+
           ./configuration.nix
         ];
       };
@@ -192,22 +228,13 @@
         extraSpecialArgs = { inherit flakeInputs system; };
         modules = [
           {
-            # home-manager config
             home = {
               inherit username homeDirectory;
               stateVersion = "23.11";
             };
-            nix.registry.N = {
-              from = {
-                type = "indirect";
-                id = "N";
-              };
-              flake = nixpkgs;
-            };
           }
-
-          ./home
-        ];
+        ]
+        ++ homeModules;
       };
 
       packages.${system} = {

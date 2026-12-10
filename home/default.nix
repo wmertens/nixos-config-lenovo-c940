@@ -2,6 +2,7 @@
   pkgs,
   lib,
   flakeInputs,
+  osConfig ? null,
   ...
 }:
 
@@ -19,7 +20,8 @@ rec {
     impure = true;
   };
 
-  nixpkgs.config = {
+  # standalone only: the system Home Manager (nixarchy.nix) uses the system's packages, which allow unfree
+  nixpkgs.config = lib.mkIf (osConfig == null) {
     # permittedInsecurePackages = [ "electron-11.5.0" ];
     allowUnfreePredicate =
       pkg:
