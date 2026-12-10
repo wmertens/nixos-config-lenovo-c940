@@ -1,4 +1,9 @@
 # TODO add keyd group + palm rejection in nixpkgs; add support in stage1
+{ config, ... }:
+let
+  # app layer "," taps Super for GNOME's overview; on Hyprland (omnixy/nixarchy) it opens Omarchy's Super+Space menu
+  launch = if config.programs.hyprland.enable then "M-space" else "macro(leftmeta)";
+in
 {
   # make palm rejection work with keyd
   environment.etc."libinput/local-overrides.quirks".text = ''
@@ -18,7 +23,7 @@
         # sudo bash -c 'cd /etc/keyd; cp -H default.conf t;mv -f t default.conf; chown wmertens default.conf'
         # and then edit /etc/keyd/default.conf + restart keyd
         # (be sure to retain the ids section at the top!)
-        extraConfig = builtins.readFile ./keyd.conf;
+        extraConfig = builtins.replaceStrings [ "__LAUNCH__" ] [ launch ] (builtins.readFile ./keyd.conf);
       };
     };
   };
