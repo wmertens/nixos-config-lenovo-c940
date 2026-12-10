@@ -160,11 +160,8 @@ rec {
     # focus the Slack tab in whichever Chrome profile has it
     <Super><Ctrl><Alt><Shift>g,${pkgs.wout-scripts}/bin/slack-tab
 
-    # open a konsole window
-    # <Super><Ctrl><Alt><Shift>D,$\{pkgs.wout-scripts}/bin/new-konsole
-    # open devdocs.io in a new chrome app window (should only open one but can't find how to do that)
-    <Super><Ctrl><Alt><Shift>D,${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=ahiigpfcghkbjfcibpojancebdfjmoop,chrome-ahiigpfcghkbjfcibpojancebdfjmoop-Default,DevDocs
-    # --app=https://devdocs.io
+    # new terminal window (keyd macro+G)
+    <Super><Ctrl><Alt><Shift>D,ghostty +new-window
     # keyd sends this for KF+D
     <Super><Ctrl><Alt><Shift>C,${pkgs.google-chrome}/bin/google-chrome-stable,google-chrome
     <Super><Ctrl><Alt><Shift>W,${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=hnpfjngllnobngcgfapefoaidbinmjnm,chrome-hnpfjngllnobngcgfapefoaidbinmjnm-Default,WhatsApp
@@ -195,7 +192,7 @@ rec {
       ${sole "${H}B" "Claude" "^chrome-fmpnliohjhemenmnlpbfagaolkdacoja-" (chrome "fmpnliohjhemenmnlpbfagaolkdacoja")}
       ${sole "${H}Q" "SQLite" "sqlitebrowser" "sqlitebrowser"}
       ${bind "${H}A" "System monitor" "omarchy-launch-or-focus-tui btop"}
-      ${sole "${H}D" "DevDocs" "^chrome-ahiigpfcghkbjfcibpojancebdfjmoop-Default$" (chrome "ahiigpfcghkbjfcibpojancebdfjmoop")}
+      ${bind "${H}D" "New terminal window" "ghostty +new-window"}
       -- overlays: each app lives on its own special workspace; the key pops it over the current desktop and hides it again
       local function overlay(keys, name, class, cmd)
         hl.window_rule({ match = { class = "^" .. class .. "$" }, workspace = "special:" .. name })
