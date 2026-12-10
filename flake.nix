@@ -20,6 +20,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    # touchscreen gestures for Hyprland (nixarchy.nix); the tag must match nixarchy's Hyprland version
+    hyprgrass = {
+      url = "github:horriblename/hyprgrass/hl-0.57.0";
+      flake = false;
+    };
+    # workspace overview for Hyprland (nixarchy.nix); must support nixarchy's Hyprland version
+    hyprspace = {
+      url = "github:KZDKM/Hyprspace";
+      flake = false;
+    };
     # Flea, Omarchy's file manager, for the Hyprland entries (flea.nix)
     nixarchy-flea = {
       url = "github:olafkfreund/nixarchy-flea";

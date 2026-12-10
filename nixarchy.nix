@@ -1,5 +1,22 @@
 # The "nixarchy" boot entry: Omarchy 4.6 vendored for NixOS, https://github.com/olafkfreund/nixarchy
-{ flakeInputs, lib, pkgs, ... }:
+{ config, flakeInputs, lib, pkgs, ... }:
+let
+  # touchscreen gestures, built against this entry's Hyprland (plugins need its exact ABI)
+  hyprgrass =
+    let
+      src = flakeInputs.hyprgrass;
+    in
+    pkgs.callPackage "${src}/nix/default.nix" {
+      hyprlandPlugins = pkgs.hyprlandPlugins.override { hyprland = config.programs.hyprland.package; };
+      wf-touch = pkgs.callPackage "${src}/nix/wf-touch.nix" { };
+      tag = "hl-0.57.0";
+      commit = src.shortRev;
+    };
+  # the workspace overview (touch.lua)
+  hyprspace =
+    (pkgs.hyprlandPlugins.override { hyprland = config.programs.hyprland.package; }).hyprspace.overrideAttrs
+      { src = flakeInputs.hyprspace; };
+in
 {
   imports = [
     flakeInputs.nixarchy.nixosModules.nixarchy
@@ -35,5 +52,49 @@
   home-manager.users.wmertens = {
     imports = [ flakeInputs.nixarchy.homeManagerModules.nixarchy ];
     programs.nixarchy.enable = true;
+    # loaded from input.lua (home/default.nix)
+    xdg.configFile."hypr/touch.lua".text = ''
+      hl.plugin.load("${hyprgrass}/lib/libhyprgrass.so")
+      hl.plugin.load("${hyprspace}/lib/libhyprspace.so")
+      hl.config({
+        plugin = {
+          hyprgrass = { sensitivity = 4.0 },
+          -- the panel can't be panned by touch, so thumbnails small enough that ~7 desktops fit the
+          -- screen width; tapping one switches to it and closes the overview
+          -- disableGestures: its own 3-finger touchpad swipe; the gestures here do that
+          overview = { panelHeight = 180, exitOnSwitch = true, disableGestures = true },
+        },
+        -- a desktop swipe completes past 15% of the screen instead of 50% (touchpad too)
+        gestures = { workspace_swipe_cancel_ratio = 0.15 },
+      })
+      -- touchscreen: 3-finger swipe between desktops (4 fingers set off too many stray touches)
+      hl.plugin.hyprgrass.gesture({
+        pattern = { kind = "swipe", fingers = 3, direction = "horizontal" },
+        action = "workspace",
+      })
+      -- 3-finger swipes up/down, touchpad and touchscreen, move through three levels:
+      -- Omarchy's menu (up), the desktop, overview of all desktops (down; tap a desktop to go there).
+      -- The overview reserves its panel's height at the top of the monitor; that's how we see it's open.
+      local function overview_open() return hl.get_active_monitor().reserved.top >= 180 end
+      local function menu_open()
+        local p = io.popen(os.getenv("OMARCHY_PATH") .. "/bin/omarchy-shell shell openPanels 2>/dev/null")
+        local panels = p:read("*a")
+        p:close()
+        return panels:find("omarchy.menu", 1, true) ~= nil
+      end
+      local function toggle_menu() hl.dispatch(hl.dsp.global("omarchy:menu.root")) end
+      local function down()
+        if menu_open() then toggle_menu() elseif not overview_open() then hl.plugin.overview.open() end
+      end
+      local function up()
+        if overview_open() then hl.plugin.overview.close() elseif not menu_open() then toggle_menu() end
+      end
+      hl.gesture({ fingers = 3, direction = "up", action = up })
+      hl.gesture({ fingers = 3, direction = "down", action = down })
+      hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 3, direction = "up" }, action = up })
+      hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 3, direction = "down" }, action = down })
+      -- Hyper+O (keyd asdf+P) toggles it
+      hl.bind("SUPER + CTRL + ALT + SHIFT + O", function() hl.plugin.overview.toggle() end, { description = "Desktop overview" })
+    '';
   };
 }

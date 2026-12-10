@@ -507,6 +507,23 @@
         "type": "github"
       }
     },
+    "hyprgrass": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793047248,
+        "narHash": "sha256-Z4la09NwLkQD9tui840xTOPVoF1UnOUWkvLHcfxGxvY=",
+        "owner": "horriblename",
+        "repo": "hyprgrass",
+        "rev": "8ca1af717d5b4ea1215a781df52bcef02d7b15e6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "horriblename",
+        "ref": "hl-0.57.0",
+        "repo": "hyprgrass",
+        "type": "github"
+      }
+    },
     "hyprland": {
       "inputs": {
         "aquamarine": "aquamarine",
@@ -651,6 +668,22 @@
       "original": {
         "owner": "hyprwm",
         "repo": "hyprlang",
+        "type": "github"
+      }
+    },
+    "hyprspace": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793385646,
+        "narHash": "sha256-4b3RPW+fEP0HLFFnY3JnRgeAspgpWa1Cjzlq3UKmQLk=",
+        "owner": "KZDKM",
+        "repo": "Hyprspace",
+        "rev": "8345bf6f623d486ca3f87f416ccf1412416eef08",
+        "type": "github"
+      },
+      "original": {
+        "owner": "KZDKM",
+        "repo": "Hyprspace",
         "type": "github"
       }
     },
@@ -1756,6 +1789,8 @@
         "determinate": "determinate",
         "flake-compat": "flake-compat_2",
         "home-manager": "home-manager",
+        "hyprgrass": "hyprgrass",
+        "hyprspace": "hyprspace",
         "nix-alien": "nix-alien",
         "nixarchy": "nixarchy",
         "nixarchy-flea": "nixarchy-flea",
