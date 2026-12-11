@@ -175,6 +175,11 @@
           bcachefs-tools = prev.bcachefs-tools.overrideAttrs (old: {
             patches = (old.patches or [ ]) ++ [ ./bcachefs-swap.patch ];
           });
+          # touchscreen: drag scrolls, hold-drag selects, tap clicks where touched, touch cancels are honored.
+          # lytedev's experiment/gtk-touch-gestures (5 commits), https://github.com/ghostty-org/ghostty/discussions/5562
+          ghostty = prev.ghostty.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [ ./ghostty-touch.patch ];
+          });
           wout-scripts = final.callPackage ./home/wout-scripts.nix { };
           google-chrome = prev.google-chrome.override {
             commandLineArgs = "--enable-features=TouchpadOverscrollHistoryNavigation";
