@@ -464,6 +464,50 @@ rec {
     flakeInputs.determinate.packages.x86_64-linux.default
   ];
 
+  # The old PS1's layout (date, error, user/host, path, branch / history number, $), with Omarchy's git status.
+  # On nixarchy the theme engine copies this file and adds its palette (STARSHIP_CONFIG points at that copy)
+  programs.starship = {
+    enable = true;
+    # nixarchy's /etc/bashrc already runs starship's init
+    enableBashIntegration = !(osConfig != null && (osConfig.programs.nixarchy.enable or false));
+    settings = {
+      add_newline = true;
+      command_timeout = 200;
+      format = "🍀 🐚  $time$status$username$hostname$directory$git_branch$git_status$cmd_duration\n\${env_var.PROMPT_HISTNUM}$character";
+      time = { disabled = false; format = "$time "; time_format = "%a %b %d %H:%M:%S"; };
+      status = { disabled = false; format = "[😢  ERR $status ]($style)"; style = "bold 9"; };
+      # user@ when not wmertens (or root/SSH), the hostname over SSH
+      username = { format = "[$user@]($style)"; style_user = "141"; style_root = "bold 9"; };
+      hostname = { format = "[$hostname]($style) "; style = "172"; };
+      directory = {
+        style = "172";
+        truncation_length = 10;
+        truncate_to_repo = false;
+        truncation_symbol = "…/";
+        repo_root_style = "bold 172";
+        repo_root_format = "[$before_root_path]($style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) ";
+      };
+      git_branch = { format = "on [$branch]($style) "; style = "141"; };
+      git_status = {
+        format = "[$all_status$ahead_behind]($style)";
+        style = "141";
+        ahead = "⇡\${count} ";
+        diverged = "⇕⇡\${ahead_count}⇣\${behind_count} ";
+        behind = "⇣\${count} ";
+        conflicted = "conflict ";
+        untracked = "? ";
+        modified = "* ";
+        staged = "+ ";
+        stashed = "";
+        renamed = "";
+        deleted = "";
+      };
+      cmd_duration = { format = "took [$duration]($style) "; style = "yellow"; };
+      env_var.PROMPT_HISTNUM = { format = "$env_value "; };
+      character = { success_symbol = "\\$"; error_symbol = "[\\$](bold 9)"; };
+    };
+  };
+
   programs.bash = {
     enable = true;
     historySize = 1000000;
