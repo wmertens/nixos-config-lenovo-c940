@@ -62,7 +62,9 @@ in
           -- the panel can't be panned by touch, so thumbnails small enough that ~7 desktops fit the
           -- screen width; tapping one switches to it and closes the overview
           -- disableGestures: its own 3-finger touchpad swipe; the gestures here do that
-          overview = { panelHeight = 180, exitOnSwitch = true, disableGestures = true },
+          -- autoDrag off: a touch on a window starts dragging it, and closing the overview mid-swipe
+          -- leaves it stuck mid-drag (unsnapped until Escape)
+          overview = { panelHeight = 180, exitOnSwitch = true, disableGestures = true, autoDrag = 0 },
         },
         -- a desktop swipe completes past 15% of the screen instead of 50% (touchpad too)
         gestures = { workspace_swipe_cancel_ratio = 0.15 },
