@@ -315,8 +315,7 @@ rec {
     hl.gesture({ fingers = 3, direction = "left", action = focus("r") })
     hl.gesture({ fingers = 3, direction = "right", action = focus("l") })
     hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
-    -- 4-finger down: maximize; Omarchy's real fullscreen also makes Chrome go fullscreen itself
-    hl.gesture({ fingers = 4, direction = "down", action = function() hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized" })) end })
+    -- 4-finger up/down: window size levels (touch.lua)
     -- 3-finger up/down: Omarchy's menu and the overview (touch.lua), instead of Omarchy's AI console and menu
     -- touchscreen gestures (nixarchy.nix), in the boot entries that have them
     pcall(require, "hypr.touch")

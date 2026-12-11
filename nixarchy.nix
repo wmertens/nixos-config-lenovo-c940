@@ -93,6 +93,24 @@ in
       hl.gesture({ fingers = 3, direction = "down", action = down })
       hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 3, direction = "up" }, action = up })
       hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 3, direction = "down" }, action = down })
+
+      -- 4 fingers, touchpad and touchscreen: window size levels, minimized (dock) < normal < maximized < fullscreen
+      -- (each fullscreen mode toggles: maximized from fullscreen lands on maximized, from maximized on normal)
+      local function fs(mode) hl.dispatch(hl.dsp.window.fullscreen({ mode = mode })) end
+      local function grow()
+        local w = hl.get_active_window()
+        if not w then return end
+        if w.fullscreen == 0 then fs("maximized") elseif w.fullscreen == 1 then fs("fullscreen") end
+      end
+      local function shrink()
+        local w = hl.get_active_window()
+        if not w then return end
+        if w.fullscreen == 0 then hl.exec_cmd("omarchy-hyprland-window-minimize") else fs("maximized") end
+      end
+      hl.gesture({ fingers = 4, direction = "up", action = grow })
+      hl.gesture({ fingers = 4, direction = "down", action = shrink })
+      hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 4, direction = "up" }, action = grow })
+      hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 4, direction = "down" }, action = shrink })
       -- Hyper+O (keyd asdf+P) toggles it
       hl.bind("SUPER + CTRL + ALT + SHIFT + O", function() hl.plugin.overview.toggle() end, { description = "Desktop overview" })
     '';
