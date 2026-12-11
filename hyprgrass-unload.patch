@@ -1,0 +1,47 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index a47cb3c..69f5a14 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -58,6 +58,11 @@ const CHyprColor warn_color    = {0xE9 / 255.f, 0xD5 / 255.f, 0x02 / 255.f, 1.0}
+ 
+ static bool g_unloading = false;
+ 
++// Held at file scope so PLUGIN_EXIT can drop them: Hyprland unloads a plugin (and its config values) before the
++// library goes away, so listeners left registered fire into freed config on the next reload (e.g. when a rebuilt
++// plugin replaces this one) and abort Hyprland.
++static CHyprSignalListener g_preReloadHook, g_reloadedHook, g_touchDownHook, g_touchUpHook, g_touchMoveHook;
++
+ void hkOnTouchDown(ITouch::SDownEvent ev, Event::SCallbackInfo& cbinfo) {
+     cbinfo.cancelled = g_pGestureManager->onTouchDown(ev);
+ }
+@@ -615,8 +620,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_config->sendCancel);
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_config->resizeOnBorder);
+ 
+-    static auto P0          = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
+-    static auto HOOK_RELOAD = Event::bus()->m_events.config.reloaded.listen([&] {
++    g_preReloadHook = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
++    g_reloadedHook  = Event::bus()->m_events.config.reloaded.listen([&] {
+         if (g_config->workspaceSwipeFingers->value() != -1) {
+             HyprlandAPI::addNotification(
+                 PHANDLE, "config: plugin.hyprgrass.workspace_swipe_fingers is deprecated", warn_color, 5000
+@@ -643,9 +648,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+         LOG(Log::ERR, "[hyprgrass] | actual hyprland version: {}", hlVersion);
+     }
+ 
+-    static auto P1 = Event::bus()->m_events.input.touch.down.listen(hkOnTouchDown);
+-    static auto P2 = Event::bus()->m_events.input.touch.up.listen(hkOnTouchUp);
+-    static auto P3 = Event::bus()->m_events.input.touch.motion.listen(hkOnTouchMove);
++    g_touchDownHook = Event::bus()->m_events.input.touch.down.listen(hkOnTouchDown);
++    g_touchUpHook   = Event::bus()->m_events.input.touch.up.listen(hkOnTouchUp);
++    g_touchMoveHook = Event::bus()->m_events.input.touch.motion.listen(hkOnTouchMove);
+ 
+     HyprlandAPI::reloadConfig();
+ 
+@@ -657,4 +662,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+ 
+ APICALL EXPORT void PLUGIN_EXIT() {
+     g_unloading = true;
++    for (auto* hook : {&g_preReloadHook, &g_reloadedHook, &g_touchDownHook, &g_touchUpHook, &g_touchMoveHook})
++        hook->reset();
+ }

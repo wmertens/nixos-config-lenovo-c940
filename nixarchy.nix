@@ -6,12 +6,20 @@ let
     let
       src = flakeInputs.hyprgrass;
     in
-    pkgs.callPackage "${src}/nix/default.nix" {
+    (pkgs.callPackage "${src}/nix/default.nix" {
       hyprlandPlugins = pkgs.hyprlandPlugins.override { hyprland = config.programs.hyprland.package; };
       wf-touch = pkgs.callPackage "${src}/nix/wf-touch.nix" { };
       tag = "hl-0.57.0";
       commit = src.shortRev;
-    };
+    }).overrideAttrs
+      (o: {
+        # claim_fingers: stop 3-finger swipes from selecting text in the window under them (proposed upstream)
+        # unload: replacing the plugin in a running Hyprland (a rebuild + switch) no longer aborts it
+        patches = (o.patches or [ ]) ++ [
+          ./hyprgrass-claim-fingers.patch
+          ./hyprgrass-unload.patch
+        ];
+      });
   # the workspace overview (touch.lua)
   hyprspace =
     (pkgs.hyprlandPlugins.override { hyprland = config.programs.hyprland.package; }).hyprspace.overrideAttrs
@@ -58,7 +66,7 @@ in
       hl.plugin.load("${hyprspace}/lib/libhyprspace.so")
       hl.config({
         plugin = {
-          hyprgrass = { sensitivity = 4.0 },
+          hyprgrass = { sensitivity = 4.0, claim_fingers = 3 },
           -- the panel can't be panned by touch, so thumbnails small enough that ~7 desktops fit the
           -- screen width; tapping one switches to it and closes the overview
           -- disableGestures: its own 3-finger touchpad swipe; the gestures here do that

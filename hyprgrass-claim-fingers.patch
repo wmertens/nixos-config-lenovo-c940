@@ -1,0 +1,70 @@
+diff --git a/src/GestureManager.cpp b/src/GestureManager.cpp
+index 69cd04f..1617426 100644
+--- a/src/GestureManager.cpp
++++ b/src/GestureManager.cpp
+@@ -635,7 +635,16 @@ bool GestureManager::onTouchDown(ITouch::SDownEvent ev) {
+         .pos    = pos,
+     };
+ 
+-    return IGestureManager::onTouchDown(gesture_event);
++    static auto const CLAIM_FINGERS = g_config->claimFingers;
++    const auto BLOCK                = IGestureManager::onTouchDown(gesture_event);
++    // A multi-finger gesture is only recognized after the fingers travel some distance; until then the window
++    // under them sees a one-finger drag (and e.g. selects text). The fingers land within a few ms, so claim the
++    // touches as soon as enough are down.
++    if (CLAIM_FINGERS->value() > 0 && this->m_sGestureState.fingers.size() >= (size_t)CLAIM_FINGERS->value()) {
++        this->cancelTouchEventsOnAllWindows();
++        return true;
++    }
++    return BLOCK;
+ }
+ 
+ bool GestureManager::onTouchUp(ITouch::SUpEvent ev) {
+diff --git a/src/GestureManager.hpp b/src/GestureManager.hpp
+index 14dff5f..523f391 100644
+--- a/src/GestureManager.hpp
++++ b/src/GestureManager.hpp
+@@ -41,7 +41,7 @@ struct SKeybind {
+ };
+ 
+ struct Cfg {
+-    SP<Config::Values::CIntValue> workspaceSwipeFingers, longPressDelay, edgeMargin;
++    SP<Config::Values::CIntValue> workspaceSwipeFingers, longPressDelay, edgeMargin, claimFingers;
+     SP<Config::Values::CStringValue> workspaceSwipeEdge;
+     SP<Config::Values::CFloatValue> sensitivity;
+     SP<Config::Values::CBoolValue> sendCancel, resizeOnBorder;
+@@ -60,6 +60,10 @@ struct Cfg {
+               "plugin:hyprgrass:edge_margin", "Distance from edge of screen to consider for edge gestures, in pixels",
+               10
+           )},
++          claimFingers{makeShared<INT>(
++              "plugin:hyprgrass:claim_fingers",
++              "Stop forwarding touches to windows (and cancel them) once this many fingers are down; 0 disables", 0
++          )},
+           workspaceSwipeEdge{makeShared<STR>(
+               "plugin:hyprgrass:workspace_swipe_edge", "Edge to swipe from to trigger workspace swipe", ""
+           )},
+diff --git a/src/gestures/Gestures.hpp b/src/gestures/Gestures.hpp
+index dee3eb5..03d7c1a 100644
+--- a/src/gestures/Gestures.hpp
++++ b/src/gestures/Gestures.hpp
+@@ -115,5 +115,7 @@ class IGestureManager {
+     bool emitDragGestureEnd(const DragGestureEvent& gev);
+ 
+     void updateGestures(const wf::touch::gesture_event_t&);
++
++  protected:
+     void cancelTouchEventsOnAllWindows();
+ };
+diff --git a/src/main.cpp b/src/main.cpp
+index 4be63c1..a47cb3c 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -609,6 +609,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+     });
+ 
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_config->longPressDelay);
++    HyprlandAPI::addConfigValueV2(PHANDLE, g_config->claimFingers);
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_config->edgeMargin);
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_config->sensitivity);
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_config->sendCancel);
