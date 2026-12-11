@@ -56,6 +56,18 @@ in
     localAi.enable = true;
   };
 
+  # The stock themes' wallpapers: Omarchy 4.6 moved them out of its tree into a package that installs
+  # <theme>/backgrounds/ under /usr/share/omarchy/themes; nixarchy skips it, so themes got a generated logo.
+  # omarchy-theme-set reads this variable for that path.
+  # ponytail: drop once nixarchy packages omarchy-themes-backgrounds itself
+  environment.sessionVariables.OMARCHY_PACKAGED_THEMES_PATH =
+    let src = flakeInputs.omarchy-themes-backgrounds;
+    in pkgs.runCommand "omarchy-themes-backgrounds" { } ''
+      for t in ${src}/*/; do
+        t=$(basename "$t"); mkdir -p $out/$t; ln -s ${src}/$t $out/$t/backgrounds
+      done
+    '';
+
   # nixarchy's part of the home, on top of ours (flake.nix)
   home-manager.users.wmertens = {
     imports = [ flakeInputs.nixarchy.homeManagerModules.nixarchy ];

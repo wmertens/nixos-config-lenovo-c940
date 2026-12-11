@@ -30,6 +30,11 @@
       url = "github:KZDKM/Hyprspace";
       flake = false;
     };
+    # the stock themes' wallpapers, which Omarchy 4.6 ships as an Arch package and nixarchy doesn't (nixarchy.nix)
+    omarchy-themes-backgrounds = {
+      url = "github:omacom/omarchy-themes-backgrounds";
+      flake = false;
+    };
     # Flea, Omarchy's file manager, for the Hyprland entries (flea.nix)
     nixarchy-flea = {
       url = "github:olafkfreund/nixarchy-flea";
