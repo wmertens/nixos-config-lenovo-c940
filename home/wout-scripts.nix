@@ -62,6 +62,19 @@ let
     	exec konsole
     fi
   '';
+  # new Chrome window, fast: hand --new-window to the running Chrome over its singleton socket instead of
+  # starting a second Chrome to do it. ponytail: the socket protocol is Chrome-internal; if it changes,
+  # no ACK comes back and this falls back to the slow launch.
+  chromeNewWindow = writeScript "chrome-new-window" ''
+    #!/bin/sh
+    sock="$HOME/.config/google-chrome/SingletonSocket"
+    if [ -S "$sock" ] && printf 'START\0%s\0google-chrome\0--new-window' "$HOME" \
+      | ${pkgs.coreutils}/bin/timeout 1 ${pkgs.socat}/bin/socat -t1 - UNIX-CONNECT:"$sock" 2>/dev/null \
+      | ${pkgs.gnugrep}/bin/grep -q ACK; then
+      exit 0
+    fi
+    exec ${pkgs.google-chrome}/bin/google-chrome-stable --new-window
+  '';
   scriptCopy = builtins.concatStringsSep ";" (builtins.map
     (name: "cp ${writeScript name (builtins.readFile (./scripts + "/${name}"))} ${name}")
     (builtins.attrNames (builtins.readDir ./scripts)));
@@ -85,6 +98,7 @@ stdenv.mkDerivation rec {
     cp ${fl} find-large-files
     cp ${ts} ts
     cp ${newKonsole} new-konsole
+    cp ${chromeNewWindow} chrome-new-window
     ${scriptCopy}
   '';
 

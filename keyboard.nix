@@ -5,8 +5,8 @@ let
   launch = if config.programs.hyprland.enable then "M-space" else "macro(leftmeta)";
   # app layer "p": desktop overview, GNOME's or Hyprspace's (Hyper+O, bound in nixarchy.nix)
   overview = if config.programs.hyprland.enable then "M-A-C-S-o" else "macro(leftmeta)";
-  # macro+S: Chrome new tab; Hyper+S in hypr bindings.lua, on GNOME raise Chrome (Hyper+C), wait, Ctrl+T. Not perfect.
-  newtab = if config.programs.hyprland.enable then "M-A-C-S-s" else "macro(M-A-C-S-c 100ms C-t)";
+  # macro+S: Chrome new window; Hyper+S in hypr bindings.lua, on GNOME raise Chrome (Hyper+C), wait, Ctrl+N. Not perfect.
+  newtab = if config.programs.hyprland.enable then "M-A-C-S-s" else "macro(M-A-C-S-c 100ms C-n)";
 in
 {
   # make palm rejection work with keyd
