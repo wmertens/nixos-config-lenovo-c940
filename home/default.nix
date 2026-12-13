@@ -9,6 +9,36 @@
 let
   user = "wmertens";
   mainHost = "wmertens-nixos";
+
+  # Kdenlive MCP server: edits .kdenlive project files and renders with melt; works with stock Kdenlive.
+  # ponytail: not in nixpkgs, so built from the PyPI wheel here
+  kdenlive-mcp = pkgs.python3Packages.buildPythonApplication rec {
+    pname = "kdenlive_mcp_server";
+    version = "0.1.3";
+    format = "wheel";
+    src = pkgs.fetchPypi {
+      inherit pname version format;
+      dist = "py3";
+      python = "py3";
+      hash = "sha256-gl6x71lWgfEoTyV8SW8CYuyFLHQTBdqI9FY0uXh+GwA=";
+    };
+    dependencies = with pkgs.python3Packages; [
+      click
+      mcp_1 # needs mcp<2
+      prompt-toolkit
+    ];
+    makeWrapperArgs = [
+      "--prefix"
+      "PATH"
+      ":"
+      (lib.makeBinPath [
+        pkgs.mlt
+        pkgs.ffmpeg
+      ])
+    ];
+    pythonImportsCheck = [ "kdenlive_mcp_server.server" ];
+    meta.mainProgram = "kdenlive-mcp";
+  };
 in
 rec {
   imports = [ flakeInputs.pnpm-nix-provider.homeManagerModules.default ];
@@ -339,6 +369,14 @@ rec {
     recolor "Profile 1" 100,130,135  # lime
   '';
 
+  # Claude Code rewrites ~/.claude.json constantly, so merge our server in rather than owning the file
+  home.activation.kdenliveMcp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    f=$HOME/.claude.json
+    tmp=$(mktemp)
+    ${pkgs.jq}/bin/jq --arg c ${lib.getExe kdenlive-mcp} '.mcpServers.kdenlive = {type: "stdio", command: $c, args: []}' \
+      <(cat "$f" 2>/dev/null || echo '{}') > "$tmp" && run mv "$tmp" "$f"
+  '';
+
   dconf.settings."org/gnome/shell/keybindings" = {
     show-screenshot-ui = [ "Print" "<Super><Ctrl><Alt><Shift>p" ];
   };
@@ -394,6 +432,7 @@ rec {
     wireshark
     signal-desktop
     kdePackages.konsole
+    kdePackages.kdenlive
     ghostty
     kitty
     vorta
