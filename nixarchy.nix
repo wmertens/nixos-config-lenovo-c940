@@ -120,9 +120,12 @@ in
       -- (each fullscreen mode toggles: maximized from fullscreen lands on maximized, from maximized on normal)
       local function fs(mode) hl.dispatch(hl.dsp.window.fullscreen({ mode = mode })) end
       local function grow()
+        -- on an empty desktop: undock the last minimized window (wmertens.dock). Checked by window
+        -- count, since a just-minimized window can stay the active one.
+        local ws = hl.get_active_workspace()
+        if ws and (ws.windows or 0) == 0 then hl.exec_cmd("omarchy-shell -q omarchy.dock restoreLast") return end
         local w = hl.get_active_window()
-        -- on an empty desktop: undock the last minimized window (wmertens.dock)
-        if not w then hl.exec_cmd("omarchy-shell -q omarchy.dock restoreLast") return end
+        if not w then return end
         if w.fullscreen == 0 then fs("maximized") elseif w.fullscreen == 1 then fs("fullscreen") end
       end
       local function shrink()

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.services
 import qs.Commons
 import "DockModel.js" as DockModel
 
@@ -17,7 +18,10 @@ Item {
   property var shell: null
   property var manifest: null
 
-  readonly property var appLibrary: shell ? shell.appLibrary : null
+  // wmertens: the shell hands its app library only to menu plugins, so this
+  // service clone keeps its own, or pinned apps and the app grid cannot launch.
+  readonly property var appLibrary: shell && shell.appLibrary ? shell.appLibrary : ownAppLibrary
+  AppLibrary { id: ownAppLibrary }
   readonly property var dockConfig: shell && shell.shellConfig && shell.shellConfig.dock ? shell.shellConfig.dock : fileDockConfig
   // wmertens: a third-party plugin's shell carries no shellConfig (only the
   // bar's and idle's), so this clone reads the dock section of shell.json itself.
@@ -232,7 +236,6 @@ Item {
   // Newest last, as on macOS: the order windows were minimized in, as far as
   // this shell has seen it. The tiles follow it, and restoreLast takes the end.
   property var minimizeOrder: []
-  property var knownMinimized: null
   readonly property string tilesKey: {
     var order = root.minimizeOrder
     return root.minimizedAddresses.slice().sort(function(a, b) {
@@ -244,16 +247,12 @@ Item {
 
   onMinimizedKeyChanged: {
     var now = root.minimizedAddresses
-    var known = root.knownMinimized
-    root.knownMinimized = now
     var order = root.minimizeOrder.filter(function(a) { return now.indexOf(a) >= 0 })
     var added = now.filter(function(a) { return order.indexOf(a) < 0 })
     root.minimizeOrder = order.concat(added)
-    // The first list is what was minimized before the shell started.
-    if (known === null) return
-    for (var i = 0; i < added.length; i++) {
-      if (known.indexOf(added[i]) < 0) Qt.callLater(root.flyToDock, added[i])
-    }
+    // Windows minimized before the shell started have no cached place, so
+    // flyToDock leaves them be.
+    for (var i = 0; i < added.length; i++) Qt.callLater(root.flyToDock, added[i])
   }
 
   function restoreLast() {
@@ -319,14 +318,31 @@ Item {
   // the rects local to the screen.
   property var flight: null
 
-  function flyToDock(address) {
+  // A window can show up as newly minimized more than once while Hyprland's
+  // lists settle; it flies once.
+  property var flownAt: ({})
+
+  function flyToDock(address, tries) {
+    tries = tries || 0
     var found = root.minimizedWindow(address)
     var rect = root.windowRects[address]
     if (!found || !rect || Style.reduceMotion) return
+    if (tries === 0) {
+      if (Date.now() - (root.flownAt[address] || 0) < 1500) return
+      root.flownAt[address] = Date.now()
+    }
     var screen = root.screenAt(rect.x + rect.width / 2, rect.y + rect.height / 2)
     var dock = screen ? root.dockOn(screen) : null
     var tile = dock ? dock.tileRect(address) : null
-    if (!tile) return
+    // The tile is made a moment after the window is seen minimized.
+    if (!tile) {
+      if (tries < 10) {
+        flyRetry.address = address
+        flyRetry.tries = tries + 1
+        flyRetry.restart()
+      }
+      return
+    }
     var to = root.fitInto(rect, tile)
     dock.holdOpenBriefly()
     root.landFlight()
@@ -341,6 +357,14 @@ Item {
     var k = Math.min(box.width / shape.width, box.height / shape.height)
     var w = shape.width * k, h = shape.height * k
     return { x: box.x + (box.width - w) / 2, y: box.y + (box.height - h) / 2, width: w, height: h }
+  }
+
+  Timer {
+    id: flyRetry
+    property string address
+    property int tries
+    interval: 30
+    onTriggered: root.flyToDock(address, tries)
   }
 
   function landFlight() {
