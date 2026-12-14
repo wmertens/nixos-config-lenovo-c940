@@ -383,7 +383,7 @@ Item {
     if (done.land) done.land()
   }
 
-  // wmertens: minimizing through the dock (the gesture and Super+M) takes the
+  // wmertens: minimizing through the dock (every minimize, via the wrapper in home/default.nix) takes the
   // still while the window is still on screen, then minimizes it; the still
   // waits over the window's place until its tile is there. A capture of a
   // window that has just been minimized only comes a quarter second late.
@@ -409,8 +409,9 @@ Item {
     }
   }
 
+  // Omarchy's own script by path: the name on PATH is the wrapper that calls back here.
   function runMinimize(address) {
-    Util.execArgv(["omarchy-hyprland-window-minimize", "0x" + address])
+    Util.execArgv([Quickshell.env("OMARCHY_PATH") + "/bin/omarchy-hyprland-window-minimize", "0x" + address])
   }
 
   LazyLoader {
@@ -752,7 +753,7 @@ Item {
     function apps(): void { appGrid.toggle() }
     // wmertens: the 4-finger swipe up on an empty desktop.
     function restoreLast(): void { root.restoreLast() }
-    // wmertens: the 4-finger swipe down and Super+M, with the window's layout rect.
+    // wmertens: every minimize, from the omarchy-hyprland-window-minimize wrapper, with the window's layout rect.
     function minimize(address: string, x: string, y: string, width: string, height: string): void {
       root.minimizeWindow(address, { x: Number(x), y: Number(y), width: Number(width), height: Number(height) })
     }
