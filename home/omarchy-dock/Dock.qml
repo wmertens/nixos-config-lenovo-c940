@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
 import qs.Commons
 import "DockModel.js" as DockModel
 
@@ -228,6 +229,169 @@ Item {
   }
   readonly property var minimizedAddresses: minimizedKey ? minimizedKey.split(",") : []
 
+  // Newest last, as on macOS: the order windows were minimized in, as far as
+  // this shell has seen it. The tiles follow it, and restoreLast takes the end.
+  property var minimizeOrder: []
+  property var knownMinimized: null
+  readonly property string tilesKey: {
+    var order = root.minimizeOrder
+    return root.minimizedAddresses.slice().sort(function(a, b) {
+      var ia = order.indexOf(a), ib = order.indexOf(b)
+      return (ia < 0 ? -1 : ia) - (ib < 0 ? -1 : ib)
+    }).join(",")
+  }
+  readonly property var minimizedTiles: tilesKey ? tilesKey.split(",") : []
+
+  onMinimizedKeyChanged: {
+    var now = root.minimizedAddresses
+    var known = root.knownMinimized
+    root.knownMinimized = now
+    var order = root.minimizeOrder.filter(function(a) { return now.indexOf(a) >= 0 })
+    var added = now.filter(function(a) { return order.indexOf(a) < 0 })
+    root.minimizeOrder = order.concat(added)
+    // The first list is what was minimized before the shell started.
+    if (known === null) return
+    for (var i = 0; i < added.length; i++) {
+      if (known.indexOf(added[i]) < 0) Qt.callLater(root.flyToDock, added[i])
+    }
+  }
+
+  function restoreLast() {
+    var order = root.minimizeOrder
+    for (var i = order.length - 1; i >= 0; i--) {
+      var found = root.minimizedWindow(order[i])
+      if (found) {
+        root.bringForward(found.window)
+        return
+      }
+    }
+  }
+
+  // wmertens: where each window last was on a regular workspace, in global
+  // layout coordinates, so a minimized one can fly from there and back.
+  // ponytail: polls once a second besides the window events, since dragging a
+  // floating window emits none; per-move tracking if that ever lags visibly.
+  property var windowRects: ({})
+
+  function cacheRects() {
+    // Kept for windows that still exist; minimized ones keep their last place.
+    var next = {}
+    var toplevels = Hyprland.toplevels.values
+    for (var i = 0; i < toplevels.length; i++) {
+      var address = String(toplevels[i].address)
+      var ipc = toplevels[i].lastIpcObject
+      if (ipc && ipc.at && ipc.size && ipc.workspace && ipc.workspace.id >= 1)
+        next[address] = { x: ipc.at[0], y: ipc.at[1], width: ipc.size[0], height: ipc.size[1] }
+      else if (root.windowRects[address])
+        next[address] = root.windowRects[address]
+    }
+    root.windowRects = next
+  }
+
+  Timer {
+    id: rectPoll
+    interval: 1000
+    repeat: true
+    running: Hyprland.toplevels.values.length > 0
+    onTriggered: {
+      Hyprland.refreshToplevels()
+      rectCache.restart()
+    }
+  }
+
+  Timer {
+    id: rectCache
+    interval: 100
+    onTriggered: root.cacheRects()
+  }
+
+  function screenAt(x, y) {
+    var screens = Quickshell.screens
+    for (var i = 0; i < screens.length; i++) {
+      var s = screens[i]
+      if (x >= s.x && x < s.x + s.width && y >= s.y && y < s.y + s.height) return s
+    }
+    return screens.length ? screens[0] : null
+  }
+
+  // wmertens: docking and undocking fly a still of the window between where it
+  // is on screen and its tile. flight: { toplevel, screen, from, to, land }, with
+  // the rects local to the screen.
+  property var flight: null
+
+  function flyToDock(address) {
+    var found = root.minimizedWindow(address)
+    var rect = root.windowRects[address]
+    if (!found || !rect || Style.reduceMotion) return
+    var screen = root.screenAt(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    var dock = screen ? root.dockOn(screen) : null
+    var tile = dock ? dock.tileRect(address) : null
+    if (!tile) return
+    var to = root.fitInto(rect, tile)
+    dock.holdOpenBriefly()
+    root.landFlight()
+    root.flight = {
+      toplevel: found.window.toplevel, screen: screen, to: to, land: null,
+      from: { x: rect.x - screen.x, y: rect.y - screen.y, width: rect.width, height: rect.height }
+    }
+  }
+
+  // The tile shows the window aspect-fitted into a square; so does the flight.
+  function fitInto(shape, box) {
+    var k = Math.min(box.width / shape.width, box.height / shape.height)
+    var w = shape.width * k, h = shape.height * k
+    return { x: box.x + (box.width - w) / 2, y: box.y + (box.height - h) / 2, width: w, height: h }
+  }
+
+  function landFlight() {
+    var done = root.flight
+    if (!done) return
+    root.flight = null
+    if (done.land) done.land()
+  }
+
+  LazyLoader {
+    active: !!root.flight
+
+    PanelWindow {
+      screen: root.flight ? root.flight.screen : null
+      color: "transparent"
+      WlrLayershell.layer: WlrLayer.Overlay
+      WlrLayershell.namespace: "wmertens-dock-flight"
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+      exclusionMode: ExclusionMode.Ignore
+      anchors { top: true; bottom: true; left: true; right: true }
+      mask: Region {}
+
+      ScreencopyView {
+        id: flyer
+        readonly property var from: root.flight ? root.flight.from : ({ x: 0, y: 0, width: 0, height: 0 })
+        readonly property var to: root.flight ? root.flight.to : from
+        property real t: 0
+        captureSource: root.flight ? root.flight.toplevel : null
+        live: false
+        paintCursor: false
+        visible: hasContent
+        x: from.x + (to.x - from.x) * t
+        y: from.y + (to.y - from.y) * t
+        width: from.width + (to.width - from.width) * t
+        height: from.height + (to.height - from.height) * t
+
+        NumberAnimation on t {
+          from: 0
+          to: 1
+          running: flyer.hasContent
+          duration: Style.duration(280)
+          easing.type: Easing.OutCubic
+          onFinished: root.landFlight()
+        }
+
+        // A capture that never comes must not hold the window back.
+        Timer { interval: 700; running: true; onTriggered: root.landFlight() }
+      }
+    }
+  }
+
   function minimizedWindow(address) {
     for (var i = 0; i < root.items.length; i++) {
       var windows = root.items[i].windows
@@ -313,6 +477,37 @@ Item {
   // A window the dock brings forward lands on top of the others, focused; a
   // minimized one first comes back to the workspace in front of the user.
   function bringForward(window) {
+    if (window.minimized && !Style.reduceMotion && root.flyFromDock(window)) return
+    root.bringForwardNow(window)
+  }
+
+  function flyFromDock(window) {
+    var screen = null
+    var screens = Quickshell.screens
+    for (var i = 0; i < screens.length; i++)
+      if (Hyprland.focusedMonitor && screens[i].name === Hyprland.focusedMonitor.name) screen = screens[i]
+    var dock = screen ? root.dockOn(screen) : null
+    var from = dock ? dock.tileRect(String(window.address)) : null
+    var rect = root.windowRects[String(window.address)]
+    var ipc = null
+    var toplevels = Hyprland.toplevels.values
+    for (var j = 0; j < toplevels.length; j++)
+      if (String(toplevels[j].address) === String(window.address)) ipc = toplevels[j].lastIpcObject
+    // Back where it was; one minimized before the shell started lands where the
+    // hidden workspace laid it out.
+    var to = rect && root.screenAt(rect.x + rect.width / 2, rect.y + rect.height / 2) === screen
+      ? { x: rect.x - screen.x, y: rect.y - screen.y, width: rect.width, height: rect.height }
+      : ipc && ipc.at && ipc.size ? { x: ipc.at[0] - screen.x, y: ipc.at[1] - screen.y, width: ipc.size[0], height: ipc.size[1] }
+      : null
+    if (!from || !to) return false
+    from = root.fitInto(to, from)
+    dock.holdOpenBriefly()
+    root.landFlight()
+    root.flight = { toplevel: window.toplevel, screen: screen, from: from, to: to, land: function() { root.bringForwardNow(window) } }
+    return true
+  }
+
+  function bringForwardNow(window) {
     var address = String(window.address || "").trim()
     if (address && address.indexOf("0x") !== 0) address = "0x" + address
     if (!/^0x[0-9a-f]+$/i.test(address)) {
@@ -472,6 +667,10 @@ Item {
         Hyprland.refreshWorkspaces()
         Hyprland.refreshToplevels()
       }
+      if (name === "activewindowv2" || name === "openwindow" || name === "changefloatingmode" || name === "fullscreen") {
+        if (name !== "fullscreen") Hyprland.refreshToplevels()
+        rectCache.restart()
+      }
     }
   }
 
@@ -481,6 +680,8 @@ Item {
     // The layout commands call this after changing a workspace's mode.
     function refresh(): void { root.refresh() }
     function apps(): void { appGrid.toggle() }
+    // wmertens: the 4-finger swipe up on an empty desktop.
+    function restoreLast(): void { root.restoreLast() }
   }
 
   // An app dragged out of the app grid: the grid holds the pointer and

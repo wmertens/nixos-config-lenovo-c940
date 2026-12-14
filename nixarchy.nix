@@ -121,7 +121,8 @@ in
       local function fs(mode) hl.dispatch(hl.dsp.window.fullscreen({ mode = mode })) end
       local function grow()
         local w = hl.get_active_window()
-        if not w then return end
+        -- on an empty desktop: undock the last minimized window (wmertens.dock)
+        if not w then hl.exec_cmd("omarchy-shell -q omarchy.dock restoreLast") return end
         if w.fullscreen == 0 then fs("maximized") elseif w.fullscreen == 1 then fs("fullscreen") end
       end
       local function shrink()

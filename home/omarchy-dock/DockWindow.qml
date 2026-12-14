@@ -130,7 +130,23 @@ PanelWindow {
   // wmertens: minimized windows follow the apps after a thin separator. Slot
   // positions are counted in slots (the apps button is 0), so the separator
   // and the windows after it sit at fractional positions.
-  readonly property int minimizedCount: dock ? dock.minimizedAddresses.length : 0
+  readonly property int minimizedCount: dock ? dock.minimizedTiles.length : 0
+
+  // wmertens: where a minimized window's tile is, local to the screen and as
+  // it sits with the dock out, for the window to fly to or from; null if none.
+  function tileRect(address) {
+    if (!window.present) return null
+    for (var i = 0; i < minimizedRepeater.count; i++) {
+      var slot = minimizedRepeater.itemAt(i)
+      if (!slot || slot.modelData !== address) continue
+      var at = slot.mapToItem(window.contentItem, window.leftInset + window.iconInset, window.topInset + window.iconInset)
+      var o = window.origin()
+      var x = o.x + at.x + (window.position === "left" ? body.tuck : window.position === "right" ? -body.tuck : 0)
+      var y = o.y + at.y + (window.position === "top" ? body.tuck : window.position === "bottom" ? -body.tuck : 0)
+      return { x: x, y: y, width: window.iconSize, height: window.iconSize }
+    }
+    return null
+  }
   readonly property int separatorSize: Style.spacing.md * 2 + 1
   readonly property real separatorSlots: separatorSize / slotSize
   readonly property real firstMinimizedSlot: appRepeater.count + 1 + separatorSlots
@@ -611,7 +627,8 @@ PanelWindow {
       }
 
       Repeater {
-        model: window.dock ? window.dock.minimizedAddresses : []
+        id: minimizedRepeater
+        model: window.dock ? window.dock.minimizedTiles : []
 
         delegate: MinimizedSlot {}
       }
