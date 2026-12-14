@@ -198,6 +198,13 @@ Item {
     return item ? DesktopEntries.byId(item.key) : null
   }
 
+  // wmertens: the name shown above a hovered app
+  function nameFor(item) {
+    var entry = entryFor(item)
+    if (!entry) return item ? item.key : ""
+    return root.appLibrary ? root.appLibrary.entryName(entry) : entry.name
+  }
+
   function iconFor(item) {
     var entry = entryFor(item)
     var candidates = DockModel.iconCandidates(entry ? entry.icon : "", item ? item.key : "")

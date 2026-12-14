@@ -100,6 +100,33 @@ PanelWindow {
     : position === "right" ? Item.Right
     : Item.Bottom
 
+  // wmertens: macOS-style magnification. Icons grow with a raised-cosine
+  // falloff around the pointer and spread apart so they never overlap; the
+  // spread is the integral of the growth, so the icon under the pointer stays
+  // under it. Slot i's icon is centered at (i + 0.5) * slotSize along the dock.
+  readonly property real magnifyMax: 0.6
+  readonly property real magnifyRange: slotSize * 2.5
+  readonly property bool magnifying: bodyHover.hovered && !hoverStale && !dragging && !movingDock && !menuOpen && insertIndex < 0
+  property real pointerAlong: 0
+  property real magnify: magnifying ? 1 : 0
+  Behavior on magnify { NumberAnimation { duration: Style.duration(window.magnifying ? 150 : 120); easing.type: Easing.OutCubic } }
+
+  function magnifyU(index) {
+    return ((index + 0.5) * slotSize - pointerAlong) / magnifyRange
+  }
+  function magnifyScale(index) {
+    var u = Math.abs(magnifyU(index))
+    return 1 + magnify * magnifyMax * (u < 1 ? (1 + Math.cos(Math.PI * u)) / 2 : 0)
+  }
+  function magnifyShift(index) {
+    var u = magnifyU(index)
+    var area = Math.abs(u) < 1 ? (u + Math.sin(Math.PI * u) / Math.PI) / 2 : (u < 0 ? -0.5 : 0.5)
+    return magnify * magnifyMax * magnifyRange * area
+  }
+  // How far the outermost icons reach past their slots, for the shelf.
+  readonly property real spreadBefore: magnify > 0 ? iconSize * (magnifyScale(0) - 1) / 2 - magnifyShift(0) : 0
+  readonly property real spreadAfter: magnify > 0 ? iconSize * (magnifyScale(appRepeater.count) - 1) / 2 + magnifyShift(appRepeater.count) : 0
+
   // The app being dragged along the dock, how far the pointer has taken it,
   // and the slot it would land in.
   property int dragIndex: -1
@@ -440,10 +467,10 @@ PanelWindow {
     opacity: body.opacity
     color: Util.alpha(Commons.Color.background, 0.35)
     radius: Math.round(window.slotSize * 0.2)
-    x: window.vertical ? body.x + window.leftInset : body.x - past
-    y: window.vertical ? body.y - past : body.y + window.topInset + inset
-    width: window.vertical ? window.slotSize : body.width + past * 2
-    height: window.vertical ? body.height + past * 2 : window.slotSize - inset * 2
+    x: window.vertical ? body.x + window.leftInset : body.x - past - window.spreadBefore
+    y: window.vertical ? body.y - past - window.spreadBefore : body.y + window.topInset + inset
+    width: window.vertical ? window.slotSize : body.width + past * 2 + window.spreadBefore + window.spreadAfter
+    height: window.vertical ? body.height + past * 2 + window.spreadBefore + window.spreadAfter : window.slotSize - inset * 2
   }
 
   Item {
@@ -533,6 +560,7 @@ PanelWindow {
       onHoveredChanged: if (!hovered && window.autohide) hideTimer.restart()
       // Only a real move clears it: the release itself reports the pointer too.
       onPointChanged: {
+        if (hovered) window.pointerAlong = window.vertical ? point.position.y : point.position.x
         if (!window.hoverStale || window.dragging) return
         var at = point.position
         if (Math.hypot(at.x - window.dropPoint.x, at.y - window.dropPoint.y) > Style.space(4)) window.hoverStale = false
@@ -660,10 +688,12 @@ PanelWindow {
       y: window.topInset + window.iconInset
       width: window.iconSize
       height: window.iconSize
-      scale: appsSlot.hovered ? 1.15 : 1
+      scale: window.magnifyScale(0)
       transformOrigin: window.popOrigin
-
-      Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+      transform: Translate {
+        x: window.vertical ? 0 : window.magnifyShift(0)
+        y: window.vertical ? window.magnifyShift(0) : 0
+      }
 
       Grid {
         // Snapped to device pixels, so a scaled display can use its half steps.
@@ -699,6 +729,9 @@ PanelWindow {
     readonly property var modelData: window.dock ? window.dock.itemFor(key) : null
     readonly property bool launching: !!window.dock && window.dock.isLaunching(key)
     readonly property bool lifted: window.dragIndex === index
+    // Slot 0 is the apps button.
+    readonly property real magnifyScale: window.magnifyScale(index + 1)
+    readonly property real magnifyShift: window.magnifyShift(index + 1)
     property point pressPoint
     property bool dragged: false
     property real pulse: 1
@@ -790,13 +823,61 @@ PanelWindow {
       source: window.dock && appSlot.modelData ? window.dock.iconFor(appSlot.modelData) : ""
       opacity: appSlot.launching ? appSlot.pulse : 1
       transform: Translate {
-        x: window.vertical ? 0 : appSlot.displayedShift
-        y: window.vertical ? appSlot.displayedShift : 0
+        x: window.vertical ? 0 : appSlot.displayedShift + appSlot.magnifyShift
+        y: window.vertical ? appSlot.displayedShift + appSlot.magnifyShift : 0
       }
-      scale: appSlot.lifted || appSlot.hovered ? 1.15 : 1
+      scale: appSlot.lifted ? 1.15 : appSlot.magnifyScale
       transformOrigin: window.popOrigin
 
-      Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+      // The magnification follows the pointer directly; only the lift eases.
+      Behavior on scale { enabled: window.magnify === 0; NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+    }
+
+    // wmertens: a dot between the icon and the screen edge while the app has
+    // windows, hollow when every one of them is minimized.
+    Rectangle {
+      readonly property var windows: appSlot.modelData ? appSlot.modelData.windows : []
+      readonly property bool anyShown: windows.some(function(w) { return !w.minimized })
+      readonly property int size: Math.max(4, Math.round(window.iconSize * 0.12))
+      // Centre of the band (iconInset + gap) between the icon and the edge.
+      readonly property real band: window.iconInset + window.gap
+      readonly property real alongCenter: window.slotSize / 2 - size / 2
+      readonly property real edgeCenter: window.position === "top" || window.position === "left"
+        ? band / 2 - size / 2
+        : window.iconInset + window.iconSize + band / 2 - size / 2
+
+      visible: windows.length > 0
+      width: size
+      height: size
+      radius: size / 2
+      color: anyShown ? Commons.Color.bar.text : "transparent"
+      border.width: anyShown ? 0 : Math.max(1, Math.round(size / 4))
+      border.color: Commons.Color.bar.text
+      x: window.vertical ? edgeCenter : alongCenter
+      y: window.vertical ? alongCenter : edgeCenter
+      transform: Translate {
+        x: window.vertical ? 0 : appSlot.displayedShift + appSlot.magnifyShift
+        y: window.vertical ? appSlot.displayedShift + appSlot.magnifyShift : 0
+      }
+    }
+
+    // wmertens: the app's name, inward of the (magnified) icon.
+    PanelToolTip {
+      id: nameTip
+      readonly property real grown: window.iconSize * (appSlot.magnifyScale - 1)
+      readonly property real iconX: window.leftInset + window.iconInset
+      readonly property real iconY: window.topInset + window.iconInset
+      readonly property real along: window.slotSize / 2 + appSlot.displayedShift + appSlot.magnifyShift
+
+      visible: appSlot.hovered && !window.menuOpen && text !== ""
+      delay: 0
+      text: window.dock ? window.dock.nameFor(appSlot.modelData) : ""
+      x: window.position === "left" ? iconX + window.iconSize + grown + window.gap
+        : window.position === "right" ? iconX - grown - window.gap - width
+        : along - width / 2
+      y: window.position === "top" ? iconY + window.iconSize + grown + window.gap
+        : window.position === "bottom" ? iconY - grown - window.gap - height
+        : along - height / 2
     }
 
     // With animations off it holds still rather than spinning through

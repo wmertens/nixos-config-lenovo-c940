@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   lib,
   flakeInputs,
@@ -89,6 +90,11 @@ rec {
     "${pkgs.web-eid-app}/share/web-eid/eu.webeid.json";
   xdg.configFile."google-chrome/NativeMessagingHosts/eu.webeid.json".source =
     "${pkgs.web-eid-app}/share/web-eid/eu.webeid.json";
+
+  # Omarchy dock clone (built-in + open-window dots, name on hover, macOS zoom). Out-of-store so edits live-reload;
+  # after an edit the running service is kept, so: omarchy plugin disable wmertens.dock && omarchy plugin enable wmertens.dock
+  xdg.configFile."omarchy/plugins/wmertens.dock".source =
+    config.lib.file.mkOutOfStoreSymlink "/home/${user}/Projects/wout-config/home/omarchy-dock";
 
   # Slack-tab hotkey: the unpacked extension (load ~/.config/slack-tab-extension in each Chrome profile) pings this host
   xdg.configFile."slack-tab-extension".source = ./slack-tab-extension;
