@@ -198,6 +198,28 @@ Item {
     return item ? DesktopEntries.byId(item.key) : null
   }
 
+  // wmertens: minimized windows get a tile of their own after the apps, as on
+  // macOS. The repeater follows a string so it is only rebuilt (and the
+  // previews recaptured) when the set of minimized windows really changes.
+  readonly property string minimizedKey: {
+    var out = []
+    for (var i = 0; i < root.items.length; i++) {
+      var windows = root.items[i].windows
+      for (var j = 0; j < windows.length; j++) if (windows[j].minimized) out.push(String(windows[j].address))
+    }
+    return out.join(",")
+  }
+  readonly property var minimizedAddresses: minimizedKey ? minimizedKey.split(",") : []
+
+  function minimizedWindow(address) {
+    for (var i = 0; i < root.items.length; i++) {
+      var windows = root.items[i].windows
+      for (var j = 0; j < windows.length; j++)
+        if (String(windows[j].address) === address) return { window: windows[j], item: root.items[i] }
+    }
+    return null
+  }
+
   // wmertens: the name shown above a hovered app
   function nameFor(item) {
     var entry = entryFor(item)

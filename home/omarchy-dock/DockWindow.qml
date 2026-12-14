@@ -125,7 +125,16 @@ PanelWindow {
   }
   // How far the outermost icons reach past their slots, for the shelf.
   readonly property real spreadBefore: magnify > 0 ? iconSize * (magnifyScale(0) - 1) / 2 - magnifyShift(0) : 0
-  readonly property real spreadAfter: magnify > 0 ? iconSize * (magnifyScale(appRepeater.count) - 1) / 2 + magnifyShift(appRepeater.count) : 0
+  readonly property real spreadAfter: magnify > 0 ? iconSize * (magnifyScale(lastSlot) - 1) / 2 + magnifyShift(lastSlot) : 0
+
+  // wmertens: minimized windows follow the apps after a thin separator. Slot
+  // positions are counted in slots (the apps button is 0), so the separator
+  // and the windows after it sit at fractional positions.
+  readonly property int minimizedCount: dock ? dock.minimizedAddresses.length : 0
+  readonly property int separatorSize: Style.spacing.md * 2 + 1
+  readonly property real separatorSlots: separatorSize / slotSize
+  readonly property real firstMinimizedSlot: appRepeater.count + 1 + separatorSlots
+  readonly property real lastSlot: minimizedCount > 0 ? firstMinimizedSlot + minimizedCount - 1 : appRepeater.count
 
   // The app being dragged along the dock, how far the pointer has taken it,
   // and the slot it would land in.
@@ -570,7 +579,7 @@ PanelWindow {
     Grid {
       id: slots
       anchors.centerIn: parent
-      columns: window.vertical ? 1 : appRepeater.count + 1
+      columns: window.vertical ? 1 : appRepeater.count + 1 + (window.minimizedCount > 0 ? 1 + window.minimizedCount : 0)
 
       AppsSlot {}
 
@@ -579,6 +588,32 @@ PanelWindow {
         model: window.dock ? window.dock.itemModel : null
 
         delegate: AppSlot {}
+      }
+
+      // wmertens: separator, then a tile per minimized window.
+      Item {
+        visible: window.minimizedCount > 0
+        width: window.vertical ? window.slotSize + window.gap : window.separatorSize
+        height: window.vertical ? window.separatorSize : window.slotSize + window.gap
+        transform: Translate {
+          readonly property real shift: window.magnifyShift(window.firstMinimizedSlot - window.separatorSlots / 2 - 0.5)
+          x: window.vertical ? 0 : shift
+          y: window.vertical ? shift : 0
+        }
+
+        Rectangle {
+          color: Util.alpha(Commons.Color.bar.text, 0.35)
+          x: window.vertical ? window.leftInset + window.iconInset : Math.floor(parent.width / 2)
+          y: window.vertical ? Math.floor(parent.height / 2) : window.topInset + window.iconInset
+          width: window.vertical ? window.iconSize : 1
+          height: window.vertical ? 1 : window.iconSize
+        }
+      }
+
+      Repeater {
+        model: window.dock ? window.dock.minimizedAddresses : []
+
+        delegate: MinimizedSlot {}
       }
     }
   }
@@ -833,11 +868,9 @@ PanelWindow {
       Behavior on scale { enabled: window.magnify === 0; NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
     }
 
-    // wmertens: a dot between the icon and the screen edge while the app has
-    // windows, hollow when every one of them is minimized.
+    // wmertens: a dot between the icon and the screen edge while the app runs.
     Rectangle {
       readonly property var windows: appSlot.modelData ? appSlot.modelData.windows : []
-      readonly property bool anyShown: windows.some(function(w) { return !w.minimized })
       readonly property int size: Math.max(4, Math.round(window.iconSize * 0.12))
       // Centre of the band (iconInset + gap) between the icon and the edge.
       readonly property real band: window.iconInset + window.gap
@@ -850,9 +883,7 @@ PanelWindow {
       width: size
       height: size
       radius: size / 2
-      color: anyShown ? Commons.Color.bar.text : "transparent"
-      border.width: anyShown ? 0 : Math.max(1, Math.round(size / 4))
-      border.color: Commons.Color.bar.text
+      color: Commons.Color.bar.text
       x: window.vertical ? edgeCenter : alongCenter
       y: window.vertical ? alongCenter : edgeCenter
       transform: Translate {
@@ -889,6 +920,82 @@ PanelWindow {
 
       NumberAnimation { target: appSlot; property: "pulse"; from: 1; to: window.pulseOpacity; duration: Style.duration(500); easing.type: Easing.InOutSine }
       NumberAnimation { target: appSlot; property: "pulse"; to: 1; duration: Style.duration(500); easing.type: Easing.InOutSine }
+    }
+  }
+
+  // wmertens: a minimized window, drawn as a still of itself with its app's
+  // icon in the corner; a click brings it back.
+  component MinimizedSlot: Slot {
+    id: minSlot
+
+    required property int index
+    required property string modelData
+    readonly property var info: window.dock ? window.dock.minimizedWindow(modelData) : null
+    readonly property real slotPos: window.firstMinimizedSlot + index
+    readonly property real magnifyScale: window.magnifyScale(slotPos)
+    readonly property real magnifyShift: window.magnifyShift(slotPos)
+
+    mouse.onClicked: function(event) {
+      window.closeMenu()
+      if (event.button === Qt.LeftButton && minSlot.info) window.dock.bringForward(minSlot.info.window)
+    }
+
+    Item {
+      x: window.leftInset + window.iconInset
+      y: window.topInset + window.iconInset
+      width: window.iconSize
+      height: window.iconSize
+      scale: minSlot.magnifyScale
+      transformOrigin: window.popOrigin
+      transform: Translate {
+        x: window.vertical ? 0 : minSlot.magnifyShift
+        y: window.vertical ? minSlot.magnifyShift : 0
+      }
+
+      ScreencopyView {
+        id: still
+        readonly property real fit: sourceSize.width > 0 && sourceSize.height > 0
+          ? Math.min(parent.width / sourceSize.width, parent.height / sourceSize.height) : 0
+        anchors.centerIn: parent
+        width: sourceSize.width * fit
+        height: sourceSize.height * fit
+        captureSource: minSlot.info ? minSlot.info.window.toplevel : null
+        live: false
+        paintCursor: false
+        visible: hasContent
+        // live: false still captures once; a minimized window draws nothing new, and hovering refreshes it.
+        Connections {
+          target: minSlot
+          function onHoveredChanged() { if (minSlot.hovered) still.captureFrame() }
+        }
+      }
+
+      // Without a still, the app's icon stands in full size; with one, small in the corner.
+      AppIcon {
+        readonly property real size: still.hasContent ? window.iconSize * 0.5 : window.iconSize
+        x: parent.width - size
+        y: parent.height - size
+        width: size
+        height: size
+        source: window.dock && minSlot.info ? window.dock.iconFor(minSlot.info.item) : ""
+      }
+    }
+
+    PanelToolTip {
+      readonly property real grown: window.iconSize * (minSlot.magnifyScale - 1)
+      readonly property real iconX: window.leftInset + window.iconInset
+      readonly property real iconY: window.topInset + window.iconInset
+      readonly property real along: window.slotSize / 2 + minSlot.magnifyShift
+
+      visible: minSlot.hovered && !window.menuOpen && text !== ""
+      delay: 0
+      text: minSlot.info ? String(minSlot.info.window.toplevel.title || "") : ""
+      x: window.position === "left" ? iconX + window.iconSize + grown + window.gap
+        : window.position === "right" ? iconX - grown - window.gap - width
+        : along - width / 2
+      y: window.position === "top" ? iconY + window.iconSize + grown + window.gap
+        : window.position === "bottom" ? iconY - grown - window.gap - height
+        : along - height / 2
     }
   }
 
