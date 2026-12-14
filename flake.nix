@@ -25,6 +25,12 @@
       url = "github:horriblename/hyprgrass/hl-0.57.0";
       flake = false;
     };
+    # macOS genie minimize/restore drawn by Hyprland, driven by the dock (nixarchy.nix). Pinned to the reviewed
+    # commit: it runs inside the compositor, so read the diff before moving it.
+    hypr-genie = {
+      url = "github:parasharkhangembam-ctrl/hypr-genie/1cf9d19c3e5add8b0ad1e63b15f99263963baee8";
+      flake = false;
+    };
     # workspace overview for Hyprland (nixarchy.nix); must support nixarchy's Hyprland version
     hyprspace = {
       url = "github:KZDKM/Hyprspace";

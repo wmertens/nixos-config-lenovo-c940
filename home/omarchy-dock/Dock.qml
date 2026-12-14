@@ -573,15 +573,65 @@ Item {
   // A window the dock brings forward lands on top of the others, focused; a
   // minimized one first comes back to the workspace in front of the user.
   function bringForward(window) {
-    if (window.minimized && !Style.reduceMotion && root.flyFromDock(window)) return
+    if (window.minimized && !Style.reduceMotion && (root.genieRestore(window) || root.flyFromDock(window))) return
     root.bringForwardNow(window)
   }
 
-  function flyFromDock(window) {
-    var screen = null
+  function focusedScreen() {
     var screens = Quickshell.screens
     for (var i = 0; i < screens.length; i++)
-      if (Hyprland.focusedMonitor && screens[i].name === Hyprland.focusedMonitor.name) screen = screens[i]
+      if (Hyprland.focusedMonitor && screens[i].name === Hyprland.focusedMonitor.name) return screens[i]
+    return null
+  }
+
+  // wmertens: with hypr-genie loaded, Hyprland itself pours a minimized window
+  // out of its tile (no capture, no resizing) and puts it back; without it, the
+  // overlay flight. Asked first, since only hyprctl knows whether it is loaded.
+  function genieRestore(window) {
+    var screen = root.focusedScreen()
+    var dock = screen ? root.dockOn(screen) : null
+    var tile = dock ? dock.tileRect(String(window.address)) : null
+    if (!tile || genieProc.running) return false
+    dock.holdOpenBriefly()
+    genieProc.window = window
+    genieProc.command = ["hyprctl", "genie", "restore", "0x" + String(window.address),
+      String(Math.round(screen.x + tile.x)), String(Math.round(screen.y + tile.y)), String(tile.width), String(tile.height)]
+    genieProc.running = true
+    return true
+  }
+
+  Process {
+    id: genieProc
+    property var window: null
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var window = genieProc.window
+        genieProc.window = null
+        if (!window || text.indexOf("ok") === 0) return
+        if (!root.flyFromDock(window)) root.bringForwardNow(window)
+      }
+    }
+  }
+
+  // wmertens: the minimize wrapper, before `hyprctl genie minimize`: where the
+  // window's tile will be, in layout coordinates ("x y w h", or "" for none),
+  // with the dock held out for it and no overlay flight of its own.
+  function claimTile(address, rect) {
+    address = String(address || "").replace(/^0x/, "")
+    var screen = root.screenAt(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    var dock = screen ? root.dockOn(screen) : null
+    var tile = dock ? dock.nextTileRect() : null
+    if (!tile) return ""
+    var rects = Object.assign({}, root.windowRects)
+    rects[address] = rect
+    root.windowRects = rects
+    root.flownAt[address] = Date.now()
+    dock.holdOpenBriefly()
+    return [Math.round(screen.x + tile.x), Math.round(screen.y + tile.y), tile.width, tile.height].join(" ")
+  }
+
+  function flyFromDock(window) {
+    var screen = root.focusedScreen()
     var dock = screen ? root.dockOn(screen) : null
     var from = dock ? dock.tileRect(String(window.address)) : null
     var rect = root.windowRects[String(window.address)]
@@ -784,6 +834,9 @@ Item {
     // wmertens: the 4-finger swipe up on an empty desktop.
     function restoreLast(): void { root.restoreLast() }
     // wmertens: every minimize, from the omarchy-hyprland-window-minimize wrapper, with the window's layout rect.
+    function claimTile(address: string, x: string, y: string, width: string, height: string): string {
+      return root.claimTile(address, { x: Number(x), y: Number(y), width: Number(width), height: Number(height) })
+    }
     function minimize(address: string, x: string, y: string, width: string, height: string): void {
       root.minimizeWindow(address, { x: Number(x), y: Number(y), width: Number(width), height: Number(height) })
     }

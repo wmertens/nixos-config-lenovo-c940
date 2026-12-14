@@ -404,24 +404,8 @@ rec {
   home.packages = with pkgs; [
     wout-scripts
 
-    # Every minimize (Super+M, gesture, titlebar button) goes through the dock (wmertens.dock), which captures the
-    # window while it is on screen and flies it to its tile. Shadows Omarchy's script (first on Hyprland's PATH);
-    # falls back to it when the shell is not running or the window is not on a regular workspace.
-    (lib.hiPrio (
-      pkgs.writeShellScriptBin "omarchy-hyprland-window-minimize" ''
-        real="$OMARCHY_PATH/bin/omarchy-hyprland-window-minimize"
-        if [[ -n ''${1:-} ]]; then
-          info=$(hyprctl clients -j | jq -r --arg a "$1" 'first(.[] | select(.address == $a))')
-        else
-          info=$(hyprctl activewindow -j)
-        fi
-        read -r addr ws x y w h < <(jq -r '"\(.address // "") \(.workspace.id // 0) \(.at[0]) \(.at[1]) \(.size[0]) \(.size[1])"' <<<"$info")
-        if [[ -n $addr && $ws -ge 1 ]] && omarchy-shell omarchy.dock minimize "$addr" "$x" "$y" "$w" "$h" 2>/dev/null; then
-          exit 0
-        fi
-        exec "$real" "$@"
-      ''
-    ))
+    # Every minimize goes through the dock (wmertens.dock) and hypr-genie; see the script.
+    (lib.hiPrio (pkgs.writeShellScriptBin "omarchy-hyprland-window-minimize" (builtins.readFile ./omarchy-dock/minimize.sh)))
     bashInteractive
 
     keyd

@@ -20,6 +20,24 @@ let
           ./hyprgrass-unload.patch
         ];
       });
+  # macOS genie minimize/restore, drawn by the compositor (no resizing, no screen capture). The dock (wmertens.dock)
+  # drives it: the minimize wrapper asks the dock for the tile, the dock calls `hyprctl genie restore`.
+  hypr-genie =
+    (pkgs.hyprlandPlugins.override { hyprland = config.programs.hyprland.package; }).mkHyprlandPlugin {
+      pluginName = "hypr-genie";
+      version = "1.5.2";
+      src = flakeInputs.hypr-genie;
+      # ported to Hyprland 0.57's internals (upstream targets 0.56), minus the desktop slide and the hook for apps'
+      # own minimize buttons, which went to ~/.local/bin/genie-minimize
+      patches = [ ./hypr-genie-hyprland-0.57.patch ];
+      buildPhase = "runHook preBuild; make genie.so; runHook postBuild";
+      installPhase = "runHook preInstall; install -Dm755 genie.so $out/lib/libhypr-genie.so; runHook postInstall";
+      meta = {
+        description = "macOS-style genie minimize and restore for Hyprland";
+        homepage = "https://github.com/parasharkhangembam-ctrl/hypr-genie";
+        license = lib.licenses.mit;
+      };
+    };
   # the workspace overview (touch.lua)
   hyprspace =
     (pkgs.hyprlandPlugins.override { hyprland = config.programs.hyprland.package; }).hyprspace.overrideAttrs
@@ -76,6 +94,7 @@ in
     xdg.configFile."hypr/touch.lua".text = ''
       hl.plugin.load("${hyprgrass}/lib/libhyprgrass.so")
       hl.plugin.load("${hyprspace}/lib/libhyprspace.so")
+      hl.plugin.load("${hypr-genie}/lib/libhypr-genie.so")
       hl.config({
         plugin = {
           hyprgrass = { sensitivity = 4.0, claim_fingers = 3 },

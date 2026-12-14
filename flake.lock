@@ -1813,7 +1813,8 @@
         "nixos-hardware": "nixos-hardware_2",
         "nixpkgs": "nixpkgs_5",
         "omarchy-themes-backgrounds": "omarchy-themes-backgrounds",
-        "pnpm-nix-provider": "pnpm-nix-provider"
+        "pnpm-nix-provider": "pnpm-nix-provider",
+        "hypr-genie": "hypr-genie"
       }
     },
     "sops-nix": {
@@ -1981,6 +1982,23 @@
         "owner": "0xc000022070",
         "repo": "zen-browser-flake",
         "rev": "07fce4ada14b362d95807a6acaaadd70401e5335",
+        "type": "github"
+      }
+    },
+    "hypr-genie": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794467229,
+        "narHash": "sha256-3Nbzgw5IHAlTRyqKwm4viWie0mZLGpKitETgeYmVRgo=",
+        "owner": "parasharkhangembam-ctrl",
+        "repo": "hypr-genie",
+        "rev": "1cf9d19c3e5add8b0ad1e63b15f99263963baee8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "parasharkhangembam-ctrl",
+        "repo": "hypr-genie",
+        "rev": "1cf9d19c3e5add8b0ad1e63b15f99263963baee8",
         "type": "github"
       }
     }
