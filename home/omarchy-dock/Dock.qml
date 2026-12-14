@@ -319,6 +319,9 @@ Item {
   // is on screen and its tile. flight: { toplevel, screen, from, to, land }, with
   // the rects local to the screen.
   property var flight: null
+  // Kept apart from flight, so updating them leaves the still in place.
+  property var flightTo: null
+  property string flightPending: ""
 
   // A window can show up as newly minimized more than once while Hyprland's
   // lists settle; it flies once.
@@ -334,7 +337,9 @@ Item {
       root.flownAt[address] = Date.now()
     }
     // Minimized through the dock: its still is already up, waiting for the tile.
-    var waiting = root.flight && root.flight.toplevel === found.window.toplevel && !root.flight.to
+    var waiting = root.flight && root.flight.toplevel === found.window.toplevel
+    // Already headed for where its tile was going to be.
+    if (waiting && root.flightTo) return
     var screen = waiting ? root.flight.screen : root.screenAt(rect.x + rect.width / 2, rect.y + rect.height / 2)
     var dock = screen ? root.dockOn(screen) : null
     var tile = dock ? dock.tileRect(address) : null
@@ -350,12 +355,13 @@ Item {
     var to = root.fitInto(rect, tile)
     dock.holdOpenBriefly()
     if (waiting) {
-      root.flight = Object.assign({}, root.flight, { to: to })
+      root.flightTo = to
       return
     }
     root.landFlight()
+    root.flightTo = to
     root.flight = {
-      toplevel: found.window.toplevel, screen: screen, to: to, land: null,
+      toplevel: found.window.toplevel, screen: screen, land: null,
       from: { x: rect.x - screen.x, y: rect.y - screen.y, width: rect.width, height: rect.height }
     }
   }
@@ -378,8 +384,11 @@ Item {
   function landFlight() {
     var done = root.flight
     if (!done) return
+    var pending = root.flightPending
     root.flight = null
-    if (done.pending) root.runMinimize(done.pending)
+    root.flightTo = null
+    root.flightPending = ""
+    if (pending) root.runMinimize(pending)
     if (done.land) done.land()
   }
 
@@ -401,16 +410,26 @@ Item {
     var rects = Object.assign({}, root.windowRects)
     rects[address] = rect
     root.windowRects = rects
-    root.flownAt[address] = 0
+    // This flight is the one: the minimize seen a moment later must not start another.
+    root.flownAt[address] = Date.now()
     root.landFlight()
+    // Where its tile will be, so it can fly the moment the window goes.
+    var dock = root.dockOn(screen)
+    var tile = dock ? dock.nextTileRect() : null
+    if (dock) dock.holdOpenBriefly()
+    root.flightTo = tile ? root.fitInto(rect, tile) : null
+    root.flightPending = address
     root.flight = {
-      toplevel: toplevel, screen: screen, to: null, land: null, pending: address,
+      toplevel: toplevel, screen: screen, land: null,
       from: { x: rect.x - screen.x, y: rect.y - screen.y, width: rect.width, height: rect.height }
     }
   }
 
   // Omarchy's own script by path: the name on PATH is the wrapper that calls back here.
+  // Without animating: Hyprland would first grow it to fill the hidden workspace.
   function runMinimize(address) {
+    Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", window = \"address:0x" + address + "\" })")
+    root.scheduleNoAnimUnset("0x" + address)
     Util.execArgv([Quickshell.env("OMARCHY_PATH") + "/bin/omarchy-hyprland-window-minimize", "0x" + address])
   }
 
@@ -430,7 +449,7 @@ Item {
       WindowStill {
         id: flyer
         readonly property var from: root.flight ? root.flight.from : ({ x: 0, y: 0, width: 0, height: 0 })
-        readonly property var to: root.flight && root.flight.to ? root.flight.to : from
+        readonly property var to: root.flightTo ? root.flightTo : from
         property real t: 0
         toplevel: root.flight ? root.flight.toplevel : null
         visible: hasContent
@@ -442,15 +461,21 @@ Item {
         NumberAnimation on t {
           from: 0
           to: 1
-          running: flyer.hasContent && !!root.flight && !!root.flight.to
+          running: flyer.hasContent && !!root.flight && !!root.flightTo && !root.flightPending
           duration: Style.duration(280)
           easing.type: Easing.OutCubic
           onFinished: root.landFlight()
         }
-        onHasContentChanged: {
-          if (hasContent && root.flight && root.flight.pending) {
-            root.runMinimize(root.flight.pending)
-            root.flight.pending = null
+        // The still is shown a frame or two after it is captured; the window
+        // goes once it stands in for it.
+        onHasContentChanged: if (hasContent && root.flightPending) release.start()
+        Timer {
+          id: release
+          interval: 40
+          onTriggered: {
+            var address = root.flightPending
+            root.flightPending = ""
+            if (address) root.runMinimize(address)
           }
         }
 
@@ -571,7 +596,9 @@ Item {
     from = root.fitInto(to, from)
     dock.holdOpenBriefly()
     root.landFlight()
-    root.flight = { toplevel: window.toplevel, screen: screen, from: from, to: to, land: function() { root.bringForwardNow(window) } }
+    root.flightTo = to
+    root.flightPending = ""
+    root.flight = { toplevel: window.toplevel, screen: screen, from: from, land: function() { root.bringForwardNow(window) } }
     return true
   }
 

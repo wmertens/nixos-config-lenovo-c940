@@ -132,6 +132,24 @@ PanelWindow {
   // and the windows after it sit at fractional positions.
   readonly property int minimizedCount: dock ? dock.minimizedTiles.length : 0
 
+  // wmertens: where the tile of a window about to be minimized will be: at the
+  // end, with the dock grown by it (and the separator, for the first) and
+  // still centered. Local to the screen, with the dock out.
+  function nextTileRect() {
+    if (!window.present) return null
+    var count = window.minimizedCount
+    var grown = (window.vertical ? body.height : body.width) + window.slotSize + (count === 0 ? window.separatorSize : 0)
+    var along = (appRepeater.count + 1) * window.slotSize + window.separatorSize + count * window.slotSize
+    var o = window.origin()
+    var start = Math.round(((window.vertical ? window.height : window.width) - grown) / 2) + along
+    var edge = window.position === "bottom" ? window.height - body.height
+      : window.position === "right" ? window.width - body.width
+      : 0
+    return window.vertical
+      ? { x: o.x + edge + window.leftInset + window.iconInset, y: o.y + start + window.iconInset, width: window.iconSize, height: window.iconSize }
+      : { x: o.x + start + window.iconInset, y: o.y + edge + window.topInset + window.iconInset, width: window.iconSize, height: window.iconSize }
+  }
+
   // wmertens: where a minimized window's tile is, local to the screen and as
   // it sits with the dock out, for the window to fly to or from; null if none.
   function tileRect(address) {
