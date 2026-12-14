@@ -17,7 +17,24 @@ Item {
   property var manifest: null
 
   readonly property var appLibrary: shell ? shell.appLibrary : null
-  readonly property var dockConfig: shell && shell.shellConfig && shell.shellConfig.dock ? shell.shellConfig.dock : ({})
+  readonly property var dockConfig: shell && shell.shellConfig && shell.shellConfig.dock ? shell.shellConfig.dock : fileDockConfig
+  // wmertens: a third-party plugin's shell carries no shellConfig (only the
+  // bar's and idle's), so this clone reads the dock section of shell.json itself.
+  property var fileDockConfig: ({})
+  FileView {
+    id: shellJson
+    path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/omarchy/shell.json"
+    watchChanges: true
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        var config = JSON.parse(text())
+        root.fileDockConfig = config && config.dock && typeof config.dock === "object" ? config.dock : ({})
+      } catch (e) {
+        console.warn("wmertens.dock: cannot parse shell.json: " + e)
+      }
+    }
+  }
   readonly property var defaultDockConfig: shell && shell.defaultsConfig && shell.defaultsConfig.dock ? shell.defaultsConfig.dock : ({})
   readonly property string position: DockModel.normalizePosition(dockConfig.position)
   readonly property bool vertical: DockModel.isVertical(position)
