@@ -119,6 +119,17 @@ in
       -- 4 fingers, touchpad and touchscreen: window size levels, minimized (dock) < normal < maximized < fullscreen
       -- (each fullscreen mode toggles: maximized from fullscreen lands on maximized, from maximized on normal)
       local function fs(mode) hl.dispatch(hl.dsp.window.fullscreen({ mode = mode })) end
+      -- Minimize through the dock (wmertens.dock): it takes a still while the window is on screen and flies it to
+      -- its tile. Without the shell, the plain Omarchy minimize.
+      local function minimize()
+        local w = hl.get_active_window()
+        if not w then return end
+        hl.exec_cmd(string.format("omarchy-shell omarchy.dock minimize %s %d %d %d %d || omarchy-hyprland-window-minimize",
+          w.address, w.at.x, w.at.y, w.size.x, w.size.y))
+      end
+      hl.unbind("SUPER + M")
+      hl.bind("SUPER + M", minimize, { description = "Minimize window to the dock" })
+
       local function grow()
         -- on an empty desktop: undock the last minimized window (wmertens.dock). Checked by window
         -- count, since a just-minimized window can stay the active one.
@@ -131,7 +142,7 @@ in
       local function shrink()
         local w = hl.get_active_window()
         if not w then return end
-        if w.fullscreen == 0 then hl.exec_cmd("omarchy-hyprland-window-minimize") else fs("maximized") end
+        if w.fullscreen == 0 then minimize() else fs("maximized") end
       end
       hl.gesture({ fingers = 4, direction = "up", action = grow })
       hl.gesture({ fingers = 4, direction = "down", action = shrink })

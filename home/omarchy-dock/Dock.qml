@@ -246,13 +246,15 @@ Item {
   readonly property var minimizedTiles: tilesKey ? tilesKey.split(",") : []
 
   onMinimizedKeyChanged: {
-    var now = root.minimizedAddresses
+    // From the key itself: minimizedAddresses may not have caught up yet.
+    var now = root.minimizedKey ? root.minimizedKey.split(",") : []
     var order = root.minimizeOrder.filter(function(a) { return now.indexOf(a) >= 0 })
     var added = now.filter(function(a) { return order.indexOf(a) < 0 })
     root.minimizeOrder = order.concat(added)
     // Windows minimized before the shell started have no cached place, so
     // flyToDock leaves them be.
-    for (var i = 0; i < added.length; i++) Qt.callLater(root.flyToDock, added[i])
+    // Not Qt.callLater: that waited for the next change. A tile not made yet is retried.
+    for (var i = 0; i < added.length; i++) root.flyToDock(added[i])
   }
 
   function restoreLast() {
@@ -331,7 +333,9 @@ Item {
       if (Date.now() - (root.flownAt[address] || 0) < 1500) return
       root.flownAt[address] = Date.now()
     }
-    var screen = root.screenAt(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    // Minimized through the dock: its still is already up, waiting for the tile.
+    var waiting = root.flight && root.flight.toplevel === found.window.toplevel && !root.flight.to
+    var screen = waiting ? root.flight.screen : root.screenAt(rect.x + rect.width / 2, rect.y + rect.height / 2)
     var dock = screen ? root.dockOn(screen) : null
     var tile = dock ? dock.tileRect(address) : null
     // The tile is made a moment after the window is seen minimized.
@@ -345,6 +349,10 @@ Item {
     }
     var to = root.fitInto(rect, tile)
     dock.holdOpenBriefly()
+    if (waiting) {
+      root.flight = Object.assign({}, root.flight, { to: to })
+      return
+    }
     root.landFlight()
     root.flight = {
       toplevel: found.window.toplevel, screen: screen, to: to, land: null,
@@ -371,7 +379,38 @@ Item {
     var done = root.flight
     if (!done) return
     root.flight = null
+    if (done.pending) root.runMinimize(done.pending)
     if (done.land) done.land()
+  }
+
+  // wmertens: minimizing through the dock (the gesture and Super+M) takes the
+  // still while the window is still on screen, then minimizes it; the still
+  // waits over the window's place until its tile is there. A capture of a
+  // window that has just been minimized only comes a quarter second late.
+  function minimizeWindow(address, rect) {
+    address = String(address || "").replace(/^0x/, "")
+    var toplevel = null
+    var toplevels = Hyprland.toplevels.values
+    for (var i = 0; i < toplevels.length; i++)
+      if (String(toplevels[i].address) === address) toplevel = toplevels[i].wayland
+    var screen = rect ? root.screenAt(rect.x + rect.width / 2, rect.y + rect.height / 2) : null
+    if (!toplevel || !screen || Style.reduceMotion || root.visibility === "off") {
+      root.runMinimize(address)
+      return
+    }
+    var rects = Object.assign({}, root.windowRects)
+    rects[address] = rect
+    root.windowRects = rects
+    root.flownAt[address] = 0
+    root.landFlight()
+    root.flight = {
+      toplevel: toplevel, screen: screen, to: null, land: null, pending: address,
+      from: { x: rect.x - screen.x, y: rect.y - screen.y, width: rect.width, height: rect.height }
+    }
+  }
+
+  function runMinimize(address) {
+    Util.execArgv(["omarchy-hyprland-window-minimize", "0x" + address])
   }
 
   LazyLoader {
@@ -387,14 +426,12 @@ Item {
       anchors { top: true; bottom: true; left: true; right: true }
       mask: Region {}
 
-      ScreencopyView {
+      WindowStill {
         id: flyer
         readonly property var from: root.flight ? root.flight.from : ({ x: 0, y: 0, width: 0, height: 0 })
-        readonly property var to: root.flight ? root.flight.to : from
+        readonly property var to: root.flight && root.flight.to ? root.flight.to : from
         property real t: 0
-        captureSource: root.flight ? root.flight.toplevel : null
-        live: false
-        paintCursor: false
+        toplevel: root.flight ? root.flight.toplevel : null
         visible: hasContent
         x: from.x + (to.x - from.x) * t
         y: from.y + (to.y - from.y) * t
@@ -404,14 +441,20 @@ Item {
         NumberAnimation on t {
           from: 0
           to: 1
-          running: flyer.hasContent
+          running: flyer.hasContent && !!root.flight && !!root.flight.to
           duration: Style.duration(280)
           easing.type: Easing.OutCubic
           onFinished: root.landFlight()
         }
+        onHasContentChanged: {
+          if (hasContent && root.flight && root.flight.pending) {
+            root.runMinimize(root.flight.pending)
+            root.flight.pending = null
+          }
+        }
 
         // A capture that never comes must not hold the window back.
-        Timer { interval: 700; running: true; onTriggered: root.landFlight() }
+        Timer { interval: 1500; running: true; onTriggered: root.landFlight() }
       }
     }
   }
@@ -654,6 +697,9 @@ Item {
   }
 
   Component.onCompleted: {
+    // wmertens: windows already minimized when the dock starts, in list order;
+    // minimizedKey may already hold them, so no change handler would see them.
+    root.minimizeOrder = root.minimizedAddresses.slice()
     refresh()
     syncItemModel()
     Util.execDetached("omarchy-dock sync-glass")
@@ -706,6 +752,10 @@ Item {
     function apps(): void { appGrid.toggle() }
     // wmertens: the 4-finger swipe up on an empty desktop.
     function restoreLast(): void { root.restoreLast() }
+    // wmertens: the 4-finger swipe down and Super+M, with the window's layout rect.
+    function minimize(address: string, x: string, y: string, width: string, height: string): void {
+      root.minimizeWindow(address, { x: Number(x), y: Number(y), width: Number(width), height: Number(height) })
+    }
   }
 
   // An app dragged out of the app grid: the grid holds the pointer and

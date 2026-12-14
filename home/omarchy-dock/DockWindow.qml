@@ -969,21 +969,19 @@ PanelWindow {
         y: window.vertical ? minSlot.magnifyShift : 0
       }
 
-      ScreencopyView {
+      WindowStill {
         id: still
         readonly property real fit: sourceSize.width > 0 && sourceSize.height > 0
           ? Math.min(parent.width / sourceSize.width, parent.height / sourceSize.height) : 0
         anchors.centerIn: parent
         width: sourceSize.width * fit
         height: sourceSize.height * fit
-        captureSource: minSlot.info ? minSlot.info.window.toplevel : null
-        live: false
-        paintCursor: false
+        toplevel: minSlot.info ? minSlot.info.window.toplevel : null
         visible: hasContent
-        // live: false still captures once; a minimized window draws nothing new, and hovering refreshes it.
+        // A minimized window draws nothing new; hovering refreshes the still.
         Connections {
           target: minSlot
-          function onHoveredChanged() { if (minSlot.hovered) still.captureFrame() }
+          function onHoveredChanged() { if (minSlot.hovered) still.refresh() }
         }
       }
 
