@@ -180,6 +180,21 @@
           ghostty = prev.ghostty.overrideAttrs (old: {
             patches = (old.patches or [ ]) ++ [ ./ghostty-touch.patch ];
           });
+          # Flea lists every Vulkan GPU at window start, which wakes the suspended NVIDIA dGPU: ~2s
+          # per window and file picker. Hide that driver inside Flea's FHS env (every entry point goes through it).
+          # flea.nix's module picks this up as its base package.
+          flea = final.callPackage "${flakeInputs.nixarchy-flea}/nix/package.nix" {
+            buildFHSEnv =
+              args:
+              final.buildFHSEnv (
+                args
+                // {
+                  profile = args.profile + ''
+                    export VK_LOADER_DRIVERS_DISABLE="''${VK_LOADER_DRIVERS_DISABLE:-*nvidia*}"
+                  '';
+                }
+              );
+          };
           wout-scripts = final.callPackage ./home/wout-scripts.nix { };
           google-chrome = prev.google-chrome.override {
             commandLineArgs = "--enable-features=TouchpadOverscrollHistoryNavigation";
