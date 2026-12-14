@@ -466,18 +466,21 @@ Item {
           easing.type: Easing.OutCubic
           onFinished: root.landFlight()
         }
-        // The still is shown a frame or two after it is captured; the window
-        // goes once it stands in for it.
-        onHasContentChanged: if (hasContent && root.flightPending) release.start()
-        Timer {
-          id: release
-          interval: 40
-          onTriggered: {
-            var address = root.flightPending
-            root.flightPending = ""
-            if (address) root.runMinimize(address)
-          }
+        // The overlay is new for each flight, and its first frame can come well
+        // after the capture: the window goes a refresh after the overlay has
+        // drawn the still, so it is never missing for a moment.
+        function release() {
+          var address = root.flightPending
+          root.flightPending = ""
+          if (address) root.runMinimize(address)
         }
+        Connections {
+          target: flyer.Window.window
+          function onFrameSwapped() { if (flyer.hasContent && root.flightPending && !afterFrame.running) afterFrame.start() }
+        }
+        Timer { id: afterFrame; interval: 17; onTriggered: flyer.release() }
+        // In case no frame is reported.
+        Timer { interval: 250; running: flyer.hasContent && !!root.flightPending; onTriggered: flyer.release() }
 
         // A capture that never comes must not hold the window back.
         Timer { interval: 1500; running: true; onTriggered: root.landFlight() }
