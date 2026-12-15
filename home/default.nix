@@ -216,16 +216,25 @@ rec {
     let
       H = "SUPER + CTRL + ALT + SHIFT + ";
       raise = "${pkgs.wout-scripts}/bin/raise";
-      chrome = app: "${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=${app}";
-      bind = keys: desc: cmd: ''o.bind("${keys}", "${desc}", [[${cmd}]])'';
-      sole = keys: desc: class: cmd: bind keys desc "${raise} '${class}' ${cmd}";
-      overlay = keys: name: app: ''overlay("${keys}", "${name}", "chrome-${app}-Default", [[${chrome app}]])'';
+      chrome =
+        app: "${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=${app}";
+      bind =
+        keys: desc: cmd:
+        ''o.bind("${keys}", "${desc}", [[${cmd}]])'';
+      sole =
+        keys: desc: class: cmd:
+        bind keys desc "${raise} '${class}' ${cmd}";
+      overlay =
+        keys: name: app:
+        ''overlay("${keys}", "${name}", "chrome-${app}-Default", [[${chrome app}]])'';
     in
     ''
       -- managed by home-manager
       ${sole "${H}T" "Terminal" "ghostty" "ghostty"}
-      ${sole "${H}K" "Code" "^code$" "code"}
-      ${sole "${H}B" "Claude" "^chrome-fmpnliohjhemenmnlpbfagaolkdacoja-" (chrome "fmpnliohjhemenmnlpbfagaolkdacoja")}
+      -- ${sole "${H}K" "Code" "^code$" "code"}
+      ${sole "${H}K" "Claude" "^chrome-fmpnliohjhemenmnlpbfagaolkdacoja-" (
+        chrome "fmpnliohjhemenmnlpbfagaolkdacoja"
+      )}
       ${sole "${H}Q" "SQLite" "sqlitebrowser" "sqlitebrowser"}
       ${bind "${H}A" "System monitor" "omarchy-launch-or-focus-tui btop"}
       ${bind "${H}D" "New terminal window" "ghostty +new-window"}
@@ -384,7 +393,10 @@ rec {
   '';
 
   dconf.settings."org/gnome/shell/keybindings" = {
-    show-screenshot-ui = [ "Print" "<Super><Ctrl><Alt><Shift>p" ];
+    show-screenshot-ui = [
+      "Print"
+      "<Super><Ctrl><Alt><Shift>p"
+    ];
   };
 
   dconf.settings."org/gnome/desktop/peripherals/touchpad" = {
@@ -405,7 +417,11 @@ rec {
     wout-scripts
 
     # Every minimize goes through the dock (wmertens.dock) and hypr-genie; see the script.
-    (lib.hiPrio (pkgs.writeShellScriptBin "omarchy-hyprland-window-minimize" (builtins.readFile ./omarchy-dock/minimize.sh)))
+    (lib.hiPrio (
+      pkgs.writeShellScriptBin "omarchy-hyprland-window-minimize" (
+        builtins.readFile ./omarchy-dock/minimize.sh
+      )
+    ))
     bashInteractive
 
     keyd
@@ -521,11 +537,26 @@ rec {
       add_newline = true;
       command_timeout = 200;
       format = "🍀 🐚  $time$status$username$hostname$directory$git_branch$git_status$cmd_duration\n\${env_var.PROMPT_HISTNUM}$character";
-      time = { disabled = false; format = "$time "; time_format = "%a %b %d %H:%M:%S"; };
-      status = { disabled = false; format = "[😢  ERR $status ]($style)"; style = "bold 9"; };
+      time = {
+        disabled = false;
+        format = "$time ";
+        time_format = "%a %b %d %H:%M:%S";
+      };
+      status = {
+        disabled = false;
+        format = "[😢  ERR $status ]($style)";
+        style = "bold 9";
+      };
       # user@ when not wmertens (or root/SSH), the hostname over SSH
-      username = { format = "[$user@]($style)"; style_user = "141"; style_root = "bold 9"; };
-      hostname = { format = "[$hostname]($style) "; style = "172"; };
+      username = {
+        format = "[$user@]($style)";
+        style_user = "141";
+        style_root = "bold 9";
+      };
+      hostname = {
+        format = "[$hostname]($style) ";
+        style = "172";
+      };
       directory = {
         style = "172";
         truncation_length = 10;
@@ -534,7 +565,10 @@ rec {
         repo_root_style = "bold 172";
         repo_root_format = "[$before_root_path]($style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) ";
       };
-      git_branch = { format = "on [$branch]($style) "; style = "141"; };
+      git_branch = {
+        format = "on [$branch]($style) ";
+        style = "141";
+      };
       git_status = {
         format = "[$all_status$ahead_behind]($style)";
         style = "141";
@@ -549,9 +583,17 @@ rec {
         renamed = "";
         deleted = "";
       };
-      cmd_duration = { format = "took [$duration]($style) "; style = "yellow"; };
-      env_var.PROMPT_HISTNUM = { format = "$env_value "; };
-      character = { success_symbol = "\\$"; error_symbol = "[\\$](bold 9)"; };
+      cmd_duration = {
+        format = "took [$duration]($style) ";
+        style = "yellow";
+      };
+      env_var.PROMPT_HISTNUM = {
+        format = "$env_value ";
+      };
+      character = {
+        success_symbol = "\\$";
+        error_symbol = "[\\$](bold 9)";
+      };
     };
   };
 
