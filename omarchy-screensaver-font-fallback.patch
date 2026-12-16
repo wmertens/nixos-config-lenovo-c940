@@ -1,0 +1,145 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 7794ad7..10aca84 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -348,6 +348,7 @@ dependencies = [
+  "fs2",
+  "signal-hook",
+  "smithay-client-toolkit",
++ "ttf-parser",
+  "ttfx",
+  "wayland-client",
+ ]
+diff --git a/Cargo.toml b/Cargo.toml
+index 2bc954c..0dc414e 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -11,6 +11,8 @@ fontdue = "0.9"
+ fs2 = "0.4"
+ signal-hook = "0.3"
+ smithay-client-toolkit = "0.21.1"
++# fontdue leaves this off; without it CFF2 fonts (Noto CJK) rasterize empty.
++ttf-parser = { version = "0.25", default-features = false, features = ["variable-fonts"] }
+ ttfx = { git = "https://github.com/omacom/ttfx", tag = "v0.5.1" }
+ wayland-client = "0.31"
+ [[bench]]
+diff --git a/src/raster.rs b/src/raster.rs
+index 0c8ea4f..acdded7 100644
+--- a/src/raster.rs
++++ b/src/raster.rs
+@@ -22,6 +22,9 @@ pub struct Damage {
+ 
+ pub struct Rasterizer {
+     font: Font,
++    // Fonts fontconfig offered for chars the primary font lacks (e.g. the
++    // half-width katakana of the matrix effect), keyed by file and face index.
++    fallbacks: HashMap<(PathBuf, u32), Option<Font>>,
+     glyphs: HashMap<(char, i32), Glyph>,
+     cell_width: i32,
+     cell_height: i32,
+@@ -50,6 +53,7 @@ impl Rasterizer {
+         let ascent = line.ascent.ceil() as i32;
+         Ok(Self {
+             font,
++            fallbacks: HashMap::new(),
+             glyphs: HashMap::new(),
+             cell_width,
+             cell_height,
+@@ -207,11 +211,12 @@ impl Rasterizer {
+                     continue;
+                 }
+                 let key = (cell.ch, scale);
+-                let font = &self.font;
+-                let glyph = self.glyphs.entry(key).or_insert_with(|| {
+-                    let (metrics, coverage) = font.rasterize(cell.ch, FONT_PX * scale as f32);
+-                    Glyph { metrics, coverage }
+-                });
++                if !self.glyphs.contains_key(&key) {
++                    let (metrics, coverage) =
++                        self.font_for(cell.ch).rasterize(cell.ch, FONT_PX * scale as f32);
++                    self.glyphs.insert(key, Glyph { metrics, coverage });
++                }
++                let glyph = &self.glyphs[&key];
+                 let glyph_x = x + glyph.metrics.xmin;
+                 let baseline = y + self.ascent * scale;
+                 let glyph_y = baseline - glyph.metrics.ymin - glyph.metrics.height as i32;
+@@ -234,6 +239,55 @@ impl Rasterizer {
+         }
+     }
+ }
++impl Rasterizer {
++    /// The primary font, or a fontconfig fallback that has `ch`.
++    fn font_for(&mut self, ch: char) -> &Font {
++        if self.font.lookup_glyph_index(ch) != 0 {
++            return &self.font;
++        }
++        let Some(face) = resolve_fallback_font(ch) else {
++            return &self.font;
++        };
++        let fallback = self
++            .fallbacks
++            .entry(face.clone())
++            .or_insert_with(|| load_font(&face.0, face.1).ok());
++        match fallback {
++            Some(font) if font.lookup_glyph_index(ch) != 0 => font,
++            _ => &self.font,
++        }
++    }
++}
++
++fn load_font(path: &PathBuf, collection_index: u32) -> Result<Font> {
++    let data = fs::read(path).with_context(|| format!("cannot read font {}", path.display()))?;
++    Font::from_bytes(
++        data,
++        FontSettings {
++            scale: FONT_PX,
++            collection_index,
++            load_substitutions: false,
++        },
++    )
++    .map_err(|error| anyhow!("cannot parse font {}: {error}", path.display()))
++}
++
++fn resolve_fallback_font(ch: char) -> Option<(PathBuf, u32)> {
++    let output = Command::new("fc-match")
++        .args([
++            "-f",
++            "%{file}\n%{index}\n",
++            &format!("monospace:charset={:x}", ch as u32),
++        ])
++        .output()
++        .ok()?;
++    let text = String::from_utf8(output.stdout).ok()?;
++    let mut lines = text.lines();
++    let path = PathBuf::from(lines.next()?);
++    let index = lines.next()?.parse().ok()?;
++    (output.status.success() && path.is_file()).then_some((path, index))
++}
++
+ fn resolve_monospace_font() -> Result<PathBuf> {
+     let mut candidates = vec![PathBuf::from(
+         "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf",
+@@ -486,6 +540,23 @@ fn multiply(color: u8, alpha: u8) -> u8 {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn matrix_katakana_falls_back_to_a_font_that_has_it() {
++        let Ok(mut rasterizer) = Rasterizer::load() else {
++            eprintln!("no monospace font; skipping");
++            return;
++        };
++        let start = std::time::Instant::now();
++        let font = rasterizer.font_for('ｱ');
++        if font.lookup_glyph_index('ｱ') == 0 {
++            eprintln!("no installed font has U+FF71; skipping");
++            return;
++        }
++        let (metrics, coverage) = font.rasterize('ｱ', FONT_PX);
++        eprintln!("fallback took {:?}", start.elapsed());
++        assert!(metrics.width > 0 && coverage.iter().any(|&c| c > 0));
++    }
++
+     #[test]
+     fn stacked_full_blocks_leave_no_seam() {
+         let Ok(mut rasterizer) = Rasterizer::load() else {

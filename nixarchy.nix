@@ -1,6 +1,14 @@
 # The "nixarchy" boot entry: Omarchy 4.6 vendored for NixOS, https://github.com/olafkfreund/nixarchy
-{ config, flakeInputs, lib, pkgs, ... }:
+{ config, flakeInputs, lib, pkgs, nixarchyPkgs, ... }:
 let
+  # The screensaver draws every glyph from JetBrainsMono, which has no half-width katakana,
+  # so the matrix rain was missing glyphs. Patch: per-char fontconfig fallback (Noto CJK).
+  # ponytail: drop once omacom/omarchy-screensaver falls back to other fonts itself
+  omarchy = nixarchyPkgs.omarchy.override {
+    omarchy-screensaver = nixarchyPkgs.nixarchy-apps.omarchy-screensaver.overrideAttrs (old: {
+      cargoPatches = (old.cargoPatches or [ ]) ++ [ ./omarchy-screensaver-font-fallback.patch ];
+    });
+  };
   # touchscreen gestures, built against this entry's Hyprland (plugins need its exact ABI)
   hyprgrass =
     let
@@ -67,6 +75,7 @@ in
 
   programs.nixarchy = {
     enable = true;
+    package = omarchy;
     user = "wmertens";
     displayManager = false;
     # this repo, for nixarchy-apply and omarchy-update (nh picks nixosConfigurations.<hostname>)
@@ -90,6 +99,7 @@ in
   home-manager.users.wmertens = {
     imports = [ flakeInputs.nixarchy.homeManagerModules.nixarchy ];
     programs.nixarchy.enable = true;
+    programs.nixarchy.package = omarchy;
     # loaded from input.lua (home/default.nix)
     xdg.configFile."hypr/touch.lua".text = ''
       hl.plugin.load("${hyprgrass}/lib/libhyprgrass.so")

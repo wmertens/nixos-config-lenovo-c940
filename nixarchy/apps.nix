@@ -38,14 +38,14 @@
   # ── AI ──────────────────────────────────────────────────────────
     # amp-cli.enable = true;  #@ amp-cli
     # antigravity.enable = true;  #@ antigravity  # unfree
-    # chatgpt.enable = true;  #@ chatgpt  # unfree
+    chatgpt.enable = true;  #@ chatgpt  # unfree
     # claude-code.enable = true;  #@ claude-code  # unfree
     # codex.enable = true;  #@ codex
     # dictation.enable = true;  #@ dictation  # Hold F9 to dictate, or toggle with Super+Ctrl+X. Downloads a ~150 MB whisper model on first activation, into your own data directory rather than the store. `~/.config/voxtype/config.toml` is seeded once and is then yours to edit. 
     #   dictation.settings = { };  #@ dictation.settings
     # gemini-cli.enable = true;  #@ gemini-cli
     # hey-cli.enable = true;  #@ hey-cli
-    # lm-studio.enable = true;  #@ lm-studio  # unfree
+    lm-studio.enable = true;  #@ lm-studio  # unfree
     # omarchy-voice.enable = true;  #@ omarchy-voice  # Speech into desktop actions. 7.2 GiB installed, most of it whisper and the Piper voice models. Desktop control, the wake word and notification logging each start off; turn on what you want in `programs.omarchy-voice`. 
     #   omarchy-voice.settings = { };  #@ omarchy-voice.settings
     # openclaw.enable = true;  #@ openclaw
