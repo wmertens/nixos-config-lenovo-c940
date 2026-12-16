@@ -111,7 +111,9 @@
     script = ''
       MAC=64:9D:38:E5:5E:44
       T=-13 # tune: run `hcitool rssi $MAC` at the distance you want to lock
-      n=0
+      # n=5: disarmed until the phone is seen, so the missing link right after login doesn't lock
+      n=5
+      t=$EPOCHSECONDS
       # hold the link: when NM's phone device is idle (30 = disconnected), bring up the IP-less profile.
       # Does nothing while tethering (phone-tether active) or while the phone is away (fails harmlessly).
       while :; do
@@ -119,11 +121,15 @@
         sleep 5
       done &
       while sleep 2; do
+        # wall clock jumped = resumed from suspend (already locked by the suspend hook):
+        # disarm too, or the ~10s the link needs to come back locks right after unlocking
+        [ $((EPOCHSECONDS - t)) -gt 10 ] && n=5
+        t=$EPOCHSECONDS
         r=$(hcitool rssi $MAC 2>/dev/null | awk '{print $NF}')
         if [ -z "$r" ] || [ "$r" -lt "$T" ]; then n=$((n+1)); else n=0; fi
         if [ $n -eq 5 ]; then # 5x2s = 10s, rides out the phone's 60s link reset (~5s gap)
           gdbus call --session --dest org.gnome.ScreenSaver --object-path /org/gnome/ScreenSaver \
-            --method org.gnome.ScreenSaver.Lock ||
+            --method org.gnome.ScreenSaver.Lock 2>/dev/null ||
             # Omarchy (Hyprland): it needs the session's PATH and variables, which this service,
             # started at login before the compositor, doesn't have. uwsm puts them in the user manager.
             (
