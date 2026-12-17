@@ -9,6 +9,11 @@
 
 let
   user = "wmertens";
+
+  # Every minimize goes through the dock (wmertens.dock) and hypr-genie; see the script.
+  minimize-wrapper = pkgs.writeShellScriptBin "omarchy-hyprland-window-minimize" (
+    builtins.readFile ./omarchy-dock/minimize.sh
+  );
   mainHost = "wmertens-nixos";
 
   # Kdenlive MCP server: edits .kdenlive project files and renders with melt; works with stock Kdenlive.
@@ -224,12 +229,14 @@ rec {
       sole =
         keys: desc: class: cmd:
         bind keys desc "${raise} '${class}' ${cmd}";
-      overlay =
+      minimizer =
         keys: name: app:
-        ''overlay("${keys}", "${name}", "chrome-${app}-Default", [[${chrome app}]])'';
+        ''minimizer("${keys}", "${name}", "chrome-${app}-Default", [[${chrome app}]])'';
     in
     ''
       -- managed by home-manager
+      -- Omarchy's envs.lua puts its own bin first on PATH, which hid the genie minimize wrapper behind its script
+      hl.env("PATH", "${minimize-wrapper}/bin:" .. os.getenv("OMARCHY_PATH") .. "/bin:" .. os.getenv("PATH"))
       ${sole "${H}T" "Terminal" "ghostty" "ghostty"}
       -- ${sole "${H}K" "Code" "^code$" "code"}
       ${sole "${H}K" "Claude" "^chrome-fmpnliohjhemenmnlpbfagaolkdacoja-" (
@@ -238,19 +245,22 @@ rec {
       ${sole "${H}Q" "SQLite" "sqlitebrowser" "sqlitebrowser"}
       ${bind "${H}A" "System monitor" "omarchy-launch-or-focus-tui btop"}
       ${bind "${H}D" "New terminal window" "ghostty +new-window"}
-      -- overlays: each app lives on its own special workspace; the key pops it over the current desktop and hides it again
-      local function overlay(keys, name, class, cmd)
-        hl.window_rule({ match = { class = "^" .. class .. "$" }, workspace = "special:" .. name })
-        o.bind(keys, name .. " (overlay)", function()
-          if #hl.get_windows({ class = class }) > 0 then
-            hl.dispatch(hl.dsp.workspace.toggle_special(name))
-          else
-            hl.exec_cmd(cmd)
-          end
+      -- minimizer: a floating window; the key minimizes it to the dock when focused, else brings it here
+      local function minimizer(keys, name, class, cmd)
+        hl.window_rule({ match = { class = "^" .. class .. "$" }, float = true, center = true, size = "monitor_w*0.7 monitor_h*0.7" })
+        o.bind(keys, name, function()
+          local w = hl.get_windows({ class = class })[1]
+          if not w then return hl.exec_cmd(cmd) end
+          local cur = hl.get_active_window()
+          if cur and cur.address == w.address then return hl.exec_cmd("omarchy-hyprland-window-minimize") end
+          local target = "address:" .. w.address
+          hl.dispatch(hl.dsp.window.move({ workspace = tostring(hl.get_active_workspace().id), window = target }))
+          hl.dispatch(hl.dsp.focus({ window = target }))
+          hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
         end)
       end
-      ${overlay "${H}W" "whatsapp" "hnpfjngllnobngcgfapefoaidbinmjnm"}
-      ${overlay "SUPER + CTRL + ALT + A" "youtube-music" "cinhimbnkkaeohfgghhklpknlkffjgod"}
+      ${minimizer "${H}W" "WhatsApp" "hnpfjngllnobngcgfapefoaidbinmjnm"}
+      ${minimizer "SUPER + CTRL + ALT + A" "YouTube Music" "cinhimbnkkaeohfgghhklpknlkffjgod"}
       -- Omarchy's Hyper+C starts a screen recording; it's Chrome here
       hl.unbind("SUPER + SHIFT + CTRL + ALT + C") -- Omarchy's modifier order; unbind matches it literally
       ${sole "${H}C" "Chrome" "^google-chrome$" "${pkgs.google-chrome}/bin/google-chrome-stable"}
@@ -418,12 +428,7 @@ rec {
   home.packages = with pkgs; [
     wout-scripts
 
-    # Every minimize goes through the dock (wmertens.dock) and hypr-genie; see the script.
-    (lib.hiPrio (
-      pkgs.writeShellScriptBin "omarchy-hyprland-window-minimize" (
-        builtins.readFile ./omarchy-dock/minimize.sh
-      )
-    ))
+    (lib.hiPrio minimize-wrapper)
     bashInteractive
 
     keyd
