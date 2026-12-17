@@ -321,13 +321,15 @@ rec {
           hl.exec_cmd("omarchy-notification-send -u low '" .. name .. " window: arrows, any other key to stop'")
         end
       end
-      o.bind("SUPER + CTRL + E", "Move window (arrows, Esc)", mode("move"))
+      o.bind("SUPER + CTRL + G", "Move window (arrows, Esc)", mode("move"))
       o.bind("SUPER + CTRL + comma", "Resize window (arrows, Esc)", mode("resize"))
 
       o.bind("SUPER + CTRL + M", "Lower window", hl.dsp.window.alter_zorder({ mode = "bottom" }))
       o.bind("SUPER + CTRL + slash", "Toggle maximized", hl.dsp.window.fullscreen({ mode = "maximized" }))
       o.bind("SUPER + CTRL + N", "Window to the left", hl.dsp.window.move({ direction = "left" }))
       o.bind("SUPER + CTRL + I", "Window to the right", hl.dsp.window.move({ direction = "right" }))
+      o.bind("SUPER + CTRL + U", "Window up", hl.dsp.window.move({ direction = "up" }))
+      o.bind("SUPER + CTRL + E", "Window down", hl.dsp.window.move({ direction = "down" }))
       o.bind("SUPER + CTRL + ALT + M", "Minimize (to scratchpad, Super+S shows it)", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
       for key, m in pairs({ E = "d", N = "l", I = "r", U = "u" }) do
         o.bind("SUPER + CTRL + ALT + " .. key, "Window to monitor " .. m, hl.dsp.window.move({ monitor = m }))
