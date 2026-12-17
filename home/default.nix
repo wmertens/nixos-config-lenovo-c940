@@ -339,7 +339,79 @@ rec {
       o.bind("SUPER + CTRL + comma", "Resize window (arrows, Esc)", mode("resize"))
 
       o.bind("SUPER + CTRL + M", "Lower window", hl.dsp.window.alter_zorder({ mode = "bottom" }))
-      o.bind("SUPER + CTRL + slash", "Toggle maximized", hl.dsp.window.fullscreen({ mode = "maximized" }))
+      -- Zoom: the window floats over the whole work area, so the tiles behind it still draw (Hyprland draws
+      -- nothing under a maximized window). A tiled window leaves a placeholder (an empty foot) holding its tile:
+      -- it opens splitting the window's tile and takes all of it once the window floats out; un-zoom puts the
+      -- window back beside it and closes it, so the window gets exactly its tile back.
+      -- Focusing a tiled window there (the placeholder too) un-zooms. Global: touch.lua's gestures use it.
+      -- ponytail: zoom state lives in Lua, so after a config reload un-zoom tiles a once-floating window
+      wout_zoom = {}
+      local PH = "zoom-placeholder"
+      local was, holder, pending = {}, {}, nil
+      local function addr(a) return "address:" .. a end
+      function wout_zoom.is(w)
+        for _, t in ipairs(w and type(w.tags) == "table" and w.tags or {}) do if t == "zoomed" then return true end end
+        return false
+      end
+      local function fill(w)
+        local m, t = w.monitor, addr(w.address)
+        local r = m.reserved or {}
+        if not w.floating then hl.dispatch(hl.dsp.window.float({ action = "on", window = t })) end
+        -- ponytail: ignores a rotated monitor (width and height would swap)
+        hl.dispatch(hl.dsp.window.resize({ window = t,
+          x = math.floor(m.width / m.scale) - (r.left or 0) - (r.right or 0),
+          y = math.floor(m.height / m.scale) - (r.top or 0) - (r.bottom or 0) }))
+        hl.dispatch(hl.dsp.window.move({ window = t, x = m.x + (r.left or 0), y = m.y + (r.top or 0) }))
+        hl.dispatch(hl.dsp.window.tag({ tag = "+zoomed", window = t }))
+        hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = t }))
+        hl.dispatch(hl.dsp.focus({ window = t }))
+      end
+      function wout_zoom.on(w)
+        if not w.monitor or wout_zoom.is(w) or w.class == PH then return end
+        was[w.address] = w.floating and { x = w.at.x, y = w.at.y, w = w.size.x, h = w.size.y } or false
+        if w.floating then return fill(w) end
+        pending = w.address -- zoomed once its placeholder has opened next to it
+        hl.exec_cmd([[${pkgs.foot}/bin/foot --app-id=zoom-placeholder sh -c 'printf "\033[?25l\n  zoomed: focus here to put it back"; exec sleep infinity']])
+      end
+      hl.on("window.open", function(ph)
+        if not ph or ph.class ~= PH or not pending then return end
+        local w = hl.get_window(addr(pending))
+        pending = nil
+        if not w then return hl.dispatch(hl.dsp.window.close({ window = addr(ph.address) })) end
+        holder[w.address] = ph.address
+        fill(w)
+      end)
+      function wout_zoom.off(w)
+        local t, g, ph = addr(w.address), was[w.address], holder[w.address]
+        was[w.address], holder[w.address] = nil, nil
+        hl.dispatch(hl.dsp.window.tag({ tag = "-zoomed", window = t }))
+        if g then
+          hl.dispatch(hl.dsp.window.resize({ window = t, x = g.w, y = g.h }))
+          hl.dispatch(hl.dsp.window.move({ window = t, x = g.x, y = g.y }))
+          return
+        end
+        ph = ph and hl.get_window(addr(ph))
+        if ph then hl.dispatch(hl.dsp.focus({ window = addr(ph.address) })) end -- the window tiles in beside it
+        hl.dispatch(hl.dsp.window.float({ action = "off", window = t }))
+        if ph then hl.dispatch(hl.dsp.window.close({ window = addr(ph.address) })) end
+        hl.dispatch(hl.dsp.focus({ window = t }))
+      end
+      hl.on("window.active", function(w)
+        if not w or w.floating or not w.workspace then return end
+        for _, other in ipairs(hl.get_workspace_windows(tostring(w.workspace.id))) do
+          if wout_zoom.is(other) then wout_zoom.off(other) end
+        end
+      end)
+      -- a zoomed window that closes takes its placeholder with it
+      hl.on("window.close", function(w)
+        local ph = w and holder[w.address]
+        if ph then holder[w.address] = nil; hl.dispatch(hl.dsp.window.close({ window = addr(ph) })) end
+      end)
+      o.bind("SUPER + CTRL + slash", "Toggle zoom", function()
+        local w = hl.get_active_window()
+        if not w then return end
+        if wout_zoom.is(w) then wout_zoom.off(w) else wout_zoom.on(w) end
+      end)
       o.bind("SUPER + CTRL + N", "Window to the left", hl.dsp.window.move({ direction = "left" }))
       o.bind("SUPER + CTRL + I", "Window to the right", hl.dsp.window.move({ direction = "right" }))
       o.bind("SUPER + CTRL + U", "Window up", hl.dsp.window.move({ direction = "up" }))

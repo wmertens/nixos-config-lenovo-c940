@@ -157,8 +157,9 @@ in
       hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 3, direction = "up" }, action = up })
       hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 3, direction = "down" }, action = down })
 
-      -- 4 fingers, touchpad and touchscreen: window size levels, minimized (dock) < normal < maximized < fullscreen
-      -- (each fullscreen mode toggles: maximized from fullscreen lands on maximized, from maximized on normal)
+      -- 4 fingers, touchpad and touchscreen: window size levels, minimized (dock) < normal < zoomed < fullscreen
+      -- (zoom: wout_zoom in bindings.lua; fullscreen toggles, so leaving it lands back on zoomed;
+      -- a window maximized some other way, e.g. a titlebar double-click, steps through maximized as before)
       local function fs(mode) hl.dispatch(hl.dsp.window.fullscreen({ mode = mode })) end
       local function grow()
         -- on an empty desktop: undock the last minimized window (wmertens.dock). Checked by window
@@ -167,12 +168,17 @@ in
         if ws and (ws.windows or 0) == 0 then hl.exec_cmd("omarchy-shell -q omarchy.dock restoreLast") return end
         local w = hl.get_active_window()
         if not w then return end
-        if w.fullscreen == 0 then fs("maximized") elseif w.fullscreen == 1 then fs("fullscreen") end
+        if w.fullscreen == 0 then
+          if wout_zoom.is(w) then fs("fullscreen") else wout_zoom.on(w) end
+        elseif w.fullscreen == 1 then fs("fullscreen") end
       end
       local function shrink()
         local w = hl.get_active_window()
         if not w then return end
-        if w.fullscreen == 0 then hl.exec_cmd("omarchy-hyprland-window-minimize") else fs("maximized") end
+        if w.fullscreen == 0 then
+          if wout_zoom.is(w) then wout_zoom.off(w) else hl.exec_cmd("omarchy-hyprland-window-minimize") end
+        elseif wout_zoom.is(w) then fs("fullscreen")
+        else fs("maximized") end
       end
       hl.gesture({ fingers = 4, direction = "up", action = grow })
       hl.gesture({ fingers = 4, direction = "down", action = shrink })
