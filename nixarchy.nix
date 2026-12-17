@@ -75,6 +75,18 @@ in
   # same kernel as the other entries; nixarchy wants the latest, which our bcachefs swap patch doesn't build on
   boot.kernelPackages = pkgs.linuxPackages;
 
+  environment.systemPackages = [
+    pkgs.nvtopPackages.full
+    # ponytail: sniffs Ollama's plain-HTTP stream on loopback; a logging proxy if this ever needs to see requests too
+    (pkgs.writeShellScriptBin "ollama-watch" ''
+      # live text (reasoning + answer) of whatever is talking to Ollama, native or OpenAI-style API
+      sudo ${pkgs.tcpdump}/bin/tcpdump -i lo -l -A -s0 'tcp src port 11434' 2>/dev/null |
+        ${pkgs.gnugrep}/bin/grep --line-buffered -ao '{"\(id\|model\)".*}' |
+        ${pkgs.jq}/bin/jq --unbuffered -Rrj 'fromjson? | (.choices[0].delta // .message // .)
+          | (.reasoning // .thinking // "") + (.content // .response // "")'
+    '')
+  ];
+
   programs.nixarchy = {
     enable = true;
     package = omarchy;
