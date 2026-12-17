@@ -1,0 +1,18 @@
+--- a/fs/data/reconcile/trigger.c	2026-12-17 13:32:10.195290823 +0100
++++ b/fs/data/reconcile/trigger.c	2026-12-17 13:32:10.201290346 +0100
+@@ -485,7 +485,14 @@
+ 
+ 	bool poisoned = bch2_bkey_extent_ptrs_flags(ptrs) & BIT_ULL(BCH_EXTENT_FLAG_poisoned);
+ 	unsigned compression_type = bch2_compression_opt_to_type(r.background_compression);
+-	unsigned csum_type	= !opts->nocow ? bch2_data_checksum_type_rb(c, r) : 0;
++	/*
++	 * nocow data has no checksum, except on an encrypted filesystem: there the
++	 * encryption MAC is the checksum, and work.c (bch2_data_checksum_type_rb())
++	 * expects it. Asking for none here flags every nocow extent for work that
++	 * then finds nothing to do ("got extent to reconcile but nothing to do").
++	 */
++	unsigned csum_type	= !opts->nocow || c->sb.encryption_type
++		? bch2_data_checksum_type_rb(c, r) : 0;
+ 
+ 	bool incompressible = false, unwritten = false, ec = false;
+ 	unsigned invalid = 0, ec_redundancy = 0;

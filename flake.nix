@@ -179,7 +179,12 @@
           # swap file support, https://github.com/koverstreet/bcachefs-tools/pull/787
           # rebased onto v1.39.2; also patches the out-of-tree kernel module
           bcachefs-tools = prev.bcachefs-tools.overrideAttrs (old: {
-            patches = (old.patches or [ ]) ++ [ ./bcachefs-swap.patch ];
+            patches = (old.patches or [ ]) ++ [
+              ./bcachefs-swap.patch
+              # nocow files (Nix's db.sqlite) on an encrypted fs spam "got extent to reconcile but
+              # nothing to do, confused": trigger.c wants checksum none, work.c the encryption MAC
+              ./bcachefs-reconcile-nocow-encrypted.patch
+            ];
           });
           # touchscreen: drag scrolls, hold-drag selects, tap clicks where touched, touch cancels are honored.
           # lytedev's experiment/gtk-touch-gestures (5 commits), https://github.com/ghostty-org/ghostty/discussions/5562
