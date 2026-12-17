@@ -39,6 +39,7 @@ in {
     device = "/dev/disk/by-uuid/0ee58661-1e9f-4a10-9616-8350d5997c5f";
     fsType = "bcachefs";
     neededForBoot = true;
+    options = [ "fsck" "fix_errors=yes" ]; # TEMP: one full fsck on next boot, then revert
   };
 
   fileSystems."/boot" = {
