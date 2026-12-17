@@ -344,15 +344,20 @@ rec {
       -- it opens splitting the window's tile and takes all of it once the window floats out; un-zoom puts the
       -- window back beside it and closes it, so the window gets exactly its tile back.
       -- Focusing a tiled window there (the placeholder too) un-zooms. Global: touch.lua's gestures use it.
-      -- ponytail: zoom state lives in Lua, so after a config reload un-zoom tiles a once-floating window
+      -- State lives in tags on the zoomed window (zoomph-<placeholder address>, zoomwas-<x_y_w_h> for a floating
+      -- one), not in Lua, so it survives a config reload.
       wout_zoom = {}
       local PH = "zoom-placeholder"
-      local was, holder, pending = {}, {}, nil
+      local pending = nil
       local function addr(a) return "address:" .. a end
-      function wout_zoom.is(w)
-        for _, t in ipairs(w and type(w.tags) == "table" and w.tags or {}) do if t == "zoomed" then return true end end
-        return false
+      local function tag(w, prefix) -- the value of w's tag starting with prefix, or true for an exact match
+        for _, t in ipairs(w and type(w.tags) == "table" and w.tags or {}) do
+          if t == prefix then return true end
+          if t:sub(1, #prefix) == prefix then return t:sub(#prefix + 1) end
+        end
       end
+      local function retag(w, t) hl.dispatch(hl.dsp.window.tag({ tag = t, window = addr(w.address) })) end
+      function wout_zoom.is(w) return tag(w, "zoomed") == true end
       local function fill(w)
         local m, t = w.monitor, addr(w.address)
         local r = m.reserved or {}
@@ -368,8 +373,10 @@ rec {
       end
       function wout_zoom.on(w)
         if not w.monitor or wout_zoom.is(w) or w.class == PH then return end
-        was[w.address] = w.floating and { x = w.at.x, y = w.at.y, w = w.size.x, h = w.size.y } or false
-        if w.floating then return fill(w) end
+        if w.floating then
+          retag(w, "+zoomwas-" .. table.concat({ w.at.x, w.at.y, w.size.x, w.size.y }, "_"))
+          return fill(w)
+        end
         pending = w.address -- zoomed once its placeholder has opened next to it
         hl.exec_cmd([[${pkgs.foot}/bin/foot --app-id=zoom-placeholder sh -c 'printf "\033[?25l\n  zoomed: focus here to put it back"; exec sleep infinity']])
       end
@@ -378,16 +385,20 @@ rec {
         local w = hl.get_window(addr(pending))
         pending = nil
         if not w then return hl.dispatch(hl.dsp.window.close({ window = addr(ph.address) })) end
-        holder[w.address] = ph.address
+        retag(w, "+zoomph-" .. ph.address)
         fill(w)
       end)
       function wout_zoom.off(w)
-        local t, g, ph = addr(w.address), was[w.address], holder[w.address]
-        was[w.address], holder[w.address] = nil, nil
-        hl.dispatch(hl.dsp.window.tag({ tag = "-zoomed", window = t }))
+        local t, g, ph = addr(w.address), tag(w, "zoomwas-"), tag(w, "zoomph-")
+        retag(w, "-zoomed")
+        if g then retag(w, "-zoomwas-" .. g) end
+        if ph then retag(w, "-zoomph-" .. ph) end
         if g then
-          hl.dispatch(hl.dsp.window.resize({ window = t, x = g.w, y = g.h }))
-          hl.dispatch(hl.dsp.window.move({ window = t, x = g.x, y = g.y }))
+          local x, y, ww, hh = g:match("^(-?%d+)_(-?%d+)_(%d+)_(%d+)$")
+          if x then
+            hl.dispatch(hl.dsp.window.resize({ window = t, x = tonumber(ww), y = tonumber(hh) }))
+            hl.dispatch(hl.dsp.window.move({ window = t, x = tonumber(x), y = tonumber(y) }))
+          end
           return
         end
         ph = ph and hl.get_window(addr(ph))
@@ -404,8 +415,8 @@ rec {
       end)
       -- a zoomed window that closes takes its placeholder with it
       hl.on("window.close", function(w)
-        local ph = w and holder[w.address]
-        if ph then holder[w.address] = nil; hl.dispatch(hl.dsp.window.close({ window = addr(ph) })) end
+        local ph = tag(w, "zoomph-")
+        if ph then hl.dispatch(hl.dsp.window.close({ window = addr(ph) })) end
       end)
       o.bind("SUPER + CTRL + slash", "Toggle zoom", function()
         local w = hl.get_active_window()

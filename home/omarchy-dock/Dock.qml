@@ -607,7 +607,12 @@ Item {
       onStreamFinished: {
         var window = genieProc.window
         genieProc.window = null
-        if (!window || text.indexOf("ok") === 0) return
+        if (!window) return
+        // the genie only focuses it; a floating window has to be raised too, or it lands behind other floats
+        if (text.indexOf("ok") === 0) {
+          Hyprland.dispatch("hl.dsp.window.alter_zorder({ mode = \"top\", window = \"address:0x" + String(window.address).replace(/^0x/, "") + "\" })")
+          return
+        }
         if (!root.flyFromDock(window)) root.bringForwardNow(window)
       }
     }
