@@ -223,7 +223,6 @@
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
   # ~60 MB of initrd per generation on a 950 MB ESP
-  boot.loader.systemd-boot.configurationLimit = 10; # room to fall back past a run of bad generations
   boot.loader.efi.canTouchEfiVariables = true;
 
   # The early-boot settings nixarchy (nixarchy.nix) adds, here too, so every boot entry shares one
