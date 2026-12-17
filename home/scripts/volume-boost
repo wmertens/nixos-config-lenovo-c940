@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# volume-boost raise|lower: the volume keys, but past 100% up to 150% (software boost, GNOME's over-amplification).
+# Up to 100% Omarchy's omarchy-audio-output-volume does the step; above it, pactl steps relatively (keeps the balance).
+# ponytail: the audio panel's output slider still stops at 100%; dragging it there drops the boost
+max=150
+sink=$(omarchy-audio-output-sink) || exit 1
+percent=$(LC_ALL=C pactl get-sink-volume "$sink" | grep -oE '[0-9]+%' | tr -d % | sort -n | tail -1)
+case $1 in
+  raise) ((percent >= 100)) || exec omarchy-audio-output-volume raise; next=$((percent + 5 > max ? max : percent + 5)) ;;
+  lower) ((percent > 100)) || exec omarchy-audio-output-volume lower; next=$((percent - 5 < 100 ? 100 : percent - 5)) ;;
+  *) echo "usage: volume-boost raise|lower" >&2; exit 1 ;;
+esac
+d=$((next - percent)); pactl set-sink-volume "$sink" "$( ((d < 0)) || echo +)$d%" && pactl set-sink-mute "$sink" 0
+omarchy-osd -i volume-high -p "$next"
