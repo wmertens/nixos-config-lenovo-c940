@@ -62,7 +62,9 @@ in
   # lets the `nixos` wrapper (flake.nix) switch back into this entry instead of the default
   environment.etc.specialisation.text = "nixarchy";
 
-  # GDM (from gui.nix) as the login screen: Omarchy 4.6's SDDM theme took no input here
+  # Omarchy's own login screen (SDDM); GDM stays the login screen of the GNOME entry.
+  # If it takes no input again (Omarchy 4.6's theme didn't): displayManagerBackend = "greetd".
+  services.displayManager.gdm.enable = lib.mkForce false;
   services.desktopManager.gnome.enable = lib.mkForce false;
   services.gnome.gnome-browser-connector.enable = lib.mkForce false;
   services.displayManager.defaultSession = "omarchy"; # the "Nixarchy" session
@@ -77,7 +79,6 @@ in
     enable = true;
     package = omarchy;
     user = "wmertens";
-    displayManager = false;
     # this repo, for nixarchy-apply and omarchy-update (nh picks nixosConfigurations.<hostname>)
     flake = "/home/wmertens/Projects/wout-config";
     localAi.enable = true;
