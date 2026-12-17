@@ -39,6 +39,8 @@ in {
     device = "/dev/disk/by-uuid/0ee58661-1e9f-4a10-9616-8350d5997c5f";
     fsType = "bcachefs";
     neededForBoot = true;
+    # systemd's default 90s killed a full fsck at mount (5.5 min) and dropped to the emergency shell
+    options = [ "x-systemd.mount-timeout=20min" ];
   };
 
   fileSystems."/boot" = {
