@@ -268,6 +268,8 @@ rec {
       ${bind "${H}S" "Chrome: new window" "${pkgs.wout-scripts}/bin/chrome-new-window"}
       ${bind "${H}G" "Slack" "${pkgs.wout-scripts}/bin/slack-tab"}
       ${bind "SUPER + PERIOD" "Emoji" "${pkgs.wout-scripts}/bin/emoji"}
+      -- the picker (rofi on XWayland) floats pinned above everything, centered
+      hl.window_rule({ match = { class = "^[Rr]ofi$" }, float = true, pin = true, center = true })
       -- volume keys go past 100% (to 150%), like GNOME's over-amplification
       for _, k in ipairs({ "XF86AudioRaiseVolume", "XF86AudioLowerVolume" }) do hl.unbind(k) end
       o.bind("XF86AudioRaiseVolume", "Volume up", "${pkgs.wout-scripts}/bin/volume-boost raise", { locked = true, repeating = true })
