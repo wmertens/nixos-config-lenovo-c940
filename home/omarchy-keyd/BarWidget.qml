@@ -24,7 +24,8 @@ BarWidget {
 
   Process {
     id: listen
-    command: ["keyd", "listen"]
+    // sg: the keyd group without logging out and back in after it was added
+    command: ["sg", "keyd", "-c", "keyd listen"]
     running: true
     stdout: SplitParser {
       onRead: function(line) {
@@ -36,8 +37,11 @@ BarWidget {
         root.layers = Object.assign({}, l)
       }
     }
-    onExited: { root.on = false; root.layers = {}; retry.start() }
+    // keyd prints nothing on connect until a key was pressed since it started; still running after 300ms = connected
+    onStarted: connected.start()
+    onExited: { connected.stop(); root.on = false; root.layers = {}; retry.start() }
   }
+  Timer { id: connected; interval: 300; onTriggered: root.on = true }
   // ponytail: polls every 2s while keyd is off; a socket watch if that ever matters
   Timer { id: retry; interval: 2000; onTriggered: listen.running = true }
 

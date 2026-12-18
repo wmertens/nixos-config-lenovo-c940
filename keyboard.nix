@@ -21,6 +21,8 @@ in
   # ponytail: socket access is root-equivalent (keyd bind can add command() actions); wmertens is wheel anyway
   users.groups.keyd.members = [ "wmertens" ];
   systemd.services.keyd.serviceConfig.CapabilityBoundingSet = [ "CAP_SETGID" ];
+  # keyd exits 15 on SIGTERM; a stop (keyd-toggle) is not a failure
+  systemd.services.keyd.serviceConfig.SuccessExitStatus = 15;
   # keyd off/on (Super+Ctrl+Esc, keyd-toggle) without a password
   security.polkit.extraConfig = ''
     polkit.addRule(function(action, subject) {
