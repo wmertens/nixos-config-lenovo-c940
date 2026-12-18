@@ -307,7 +307,31 @@ rec {
       o.bind("ALT + SHIFT + TAB", "Previous window", cycle(-1))
       o.bind("ALT + grave", "Next window of app", cycle(1, true))
       o.bind("ALT + SHIFT + grave", "Previous window of app", cycle(-1, true))
-      -- desktops, as GNOME's defaults (keyd wm layer: d+f+a then u/o, m/.); r±1 may open a new empty one
+      -- Super+Shift+arrows (keyd z+x+c+v + ijkl): swap with the tile that way; at the monitor's edge, move to the monitor that way
+      local function swap_or_monitor(d)
+        return function()
+          local w = hl.get_active_window()
+          if not w or not w.workspace then return end
+          local x1, y1, x2, y2 = w.at.x, w.at.y, w.at.x + w.size.x, w.at.y + w.size.y
+          for _, t in ipairs(w.workspace:get_windows()) do
+            if t.mapped and not t.floating and t.address ~= w.address then
+              local tx1, ty1, tx2, ty2 = t.at.x, t.at.y, t.at.x + t.size.x, t.at.y + t.size.y
+              local h, v = tx1 < x2 and x1 < tx2, ty1 < y2 and y1 < ty2 -- overlap horizontally/vertically
+              if (d == "l" and v and tx2 <= x1) or (d == "r" and v and tx1 >= x2)
+                or (d == "u" and h and ty2 <= y1) or (d == "d" and h and ty1 >= y2) then
+                return hl.dispatch(hl.dsp.window.swap({ direction = d }))
+              end
+            end
+          end
+          local m = hl.get_monitor(d)
+          if m then hl.dispatch(hl.dsp.window.move({ monitor = m.name })) end
+        end
+      end
+      for key, d in pairs({ LEFT = "l", RIGHT = "r", UP = "u", DOWN = "d" }) do
+        hl.unbind("SUPER + SHIFT + " .. key)
+        o.bind("SUPER + SHIFT + " .. key, "Swap window " .. d .. ", or to the monitor there", swap_or_monitor(d))
+      end
+      -- desktops, as GNOME's defaults (keyd z+v + u/o, z+x+c+v + u/o to take the window); r±1 may open a new empty one
       o.bind("SUPER + Page_Up", "Previous desktop", hl.dsp.focus({ workspace = "r-1" }))
       o.bind("SUPER + Page_Down", "Next desktop", hl.dsp.focus({ workspace = "r+1" }))
       o.bind("SUPER + SHIFT + Page_Up", "Window to previous desktop", hl.dsp.window.move({ workspace = "r-1" }))
@@ -430,14 +454,7 @@ rec {
         if not w then return end
         if wout_zoom.is(w) then wout_zoom.off(w) else wout_zoom.on(w) end
       end)
-      o.bind("SUPER + CTRL + N", "Window to the left", hl.dsp.window.move({ direction = "left" }))
-      o.bind("SUPER + CTRL + I", "Window to the right", hl.dsp.window.move({ direction = "right" }))
-      o.bind("SUPER + CTRL + U", "Window up", hl.dsp.window.move({ direction = "up" }))
-      o.bind("SUPER + CTRL + E", "Window down", hl.dsp.window.move({ direction = "down" }))
       o.bind("SUPER + CTRL + ALT + M", "Minimize (to scratchpad, Super+S shows it)", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
-      for key, m in pairs({ E = "d", N = "l", I = "r", U = "u" }) do
-        o.bind("SUPER + CTRL + ALT + " .. key, "Window to monitor " .. m, hl.dsp.window.move({ monitor = m }))
-      end
 
       -- Flea's keys (flea.nix), in the boot entries that have it
       pcall(require, "hypr.flea-binds")
