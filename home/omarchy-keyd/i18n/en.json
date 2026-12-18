@@ -1,0 +1,6 @@
+{
+  "off": "keyd off",
+  "tooltip": "keyd: %1\nClick: turn keyd on/off (Super+Ctrl+Esc)\nColemak/qwerty: k+l+space, c",
+  "state.off": "off (or no access to its socket)",
+  "state.on": "on, %1"
+}

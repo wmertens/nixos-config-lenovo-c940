@@ -8,7 +8,7 @@ s=$(rofimoji --action print --skin-tone neutral --hidden-descriptions \
     mathematical_operators supplemental_mathematical_operators miscellaneous_mathematical_symbols \
     mathematical_alphanumeric_symbols letterlike_symbols superscripts_and_subscripts arrows \
     general_punctuation currency_symbols \
-  --selector rofi --selector-args "-x11 -normal-window -dpi 600 -kb-row-left Left -kb-row-right Right -kb-move-char-back Control+b -kb-move-char-forward Control+f -theme-str 'listview { columns: 10; lines: 10; }'") || exit
+  --selector rofi --selector-args "-x11 -normal-window -dpi 600 -kb-row-left Left -kb-row-right Right -kb-move-char-back Control+b -kb-move-char-forward Control+f -ml-row-up ScrollDown -ml-row-down ScrollUp -theme-str 'listview { columns: 10; lines: 10; }'") || exit
 sleep 0.2  # ponytail: let focus return to the target window after rofi closes
 [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] && exec wtype -- "$s"
 exec gdbus call --session --dest org.gnome.Shell --object-path /org/wout/Typer --method org.wout.Typer.Type "$s" >/dev/null

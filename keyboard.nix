@@ -17,6 +17,18 @@ in
     AttrKeyboardIntegration=internal
   '';
 
+  # keyd's socket (keyd listen/bind, used by the bar indicator) is group keyd; keyd needs CAP_SETGID to set it.
+  # ponytail: socket access is root-equivalent (keyd bind can add command() actions); wmertens is wheel anyway
+  users.groups.keyd.members = [ "wmertens" ];
+  systemd.services.keyd.serviceConfig.CapabilityBoundingSet = [ "CAP_SETGID" ];
+  # keyd off/on (Super+Ctrl+Esc, keyd-toggle) without a password
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("unit") == "keyd.service" && subject.user == "wmertens")
+        return polkit.Result.YES;
+    });
+  '';
+
   services.keyd = {
     enable = true;
     keyboards = {

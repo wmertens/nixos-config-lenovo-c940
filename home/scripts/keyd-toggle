@@ -1,0 +1,3 @@
+#!/bin/sh
+# keyd off/on (Super+Ctrl+Esc, the bar's keyd widget): off gives the raw qwerty keyboard. polkit lets wmertens do it (keyboard.nix)
+if systemctl is-active -q keyd; then systemctl stop keyd; else systemctl start keyd; fi

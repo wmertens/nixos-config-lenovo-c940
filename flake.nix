@@ -171,9 +171,10 @@
               ./keyd-overload-timer.patch
               ./keyd-overload-roll.patch
             ];
-            # keyd.conf needs 33 layers (counting keyd's built-in ones); MAX_LAYERS only sizes arrays
+            # keyd.conf has more than 32 layers and [sections]; MAX_LAYERS/MAX_SECTIONS only size arrays
             postPatch = (old.postPatch or "") + ''
               substituteInPlace src/config.h --replace-fail "MAX_LAYERS		32" "MAX_LAYERS		64"
+              substituteInPlace src/ini.h --replace-fail "MAX_SECTIONS 32" "MAX_SECTIONS 64"
             '';
           });
           # swap file support, https://github.com/koverstreet/bcachefs-tools/pull/787

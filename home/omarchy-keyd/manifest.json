@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "wmertens.keyd",
+  "name": "keyd",
+  "version": "1.0.0",
+  "author": "wmertens",
+  "description": "keyd state: on/off, Colemak or qwerty, caps, active layer",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": { "displayName": "keyd", "description": "keyd state: on/off, Colemak or qwerty, caps, active layer", "category": "Tools", "allowMultiple": false, "defaultSection": "right" }
+}

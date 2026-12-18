@@ -100,6 +100,9 @@ rec {
   # but the shell does not see edits through this link: run omarchy-restart-shell after one.
   xdg.configFile."omarchy/plugins/wmertens.dock".source =
     config.lib.file.mkOutOfStoreSymlink "/home/${user}/Projects/wout-config/home/omarchy-dock";
+  # bar widget: keyd on/off, Colemak/qwerty, caps, active layer (needs the keyd group, keyboard.nix)
+  xdg.configFile."omarchy/plugins/wmertens.keyd".source =
+    config.lib.file.mkOutOfStoreSymlink "/home/${user}/Projects/wout-config/home/omarchy-keyd";
 
   # Slack-tab hotkey: the unpacked extension (load ~/.config/slack-tab-extension in each Chrome profile) pings this host
   xdg.configFile."slack-tab-extension".source = ./slack-tab-extension;
@@ -268,6 +271,8 @@ rec {
       ${bind "${H}S" "Chrome: new window" "${pkgs.wout-scripts}/bin/chrome-new-window"}
       ${bind "${H}G" "Slack" "${pkgs.wout-scripts}/bin/slack-tab"}
       ${bind "SUPER + PERIOD" "Emoji" "${pkgs.wout-scripts}/bin/emoji"}
+      -- keyd off/on; raw keys so it works either way (physical Ctrl and Esc pass through keyd)
+      ${bind "SUPER + CTRL + ESCAPE" "keyd off/on" "${pkgs.wout-scripts}/bin/keyd-toggle"}
       -- the picker (rofi on XWayland) floats pinned above everything, centered
       hl.window_rule({ match = { class = "^[Rr]ofi$" }, float = true, pin = true, center = true })
       -- volume keys go past 100% (to 150%), like GNOME's over-amplification
@@ -445,7 +450,7 @@ rec {
     -- managed by home-manager
     -- Apple wireless keyboard has no NumLock key; with NumLock on, hid_apple turns UIOJKLM into a keypad.
     -- natural scrolling for touchpad and mouse, as in GNOME (omarchy turns it off for the touchpad)
-    hl.config({ input = { numlock_by_default = false, natural_scroll = true, touchpad = { natural_scroll = true } } })
+    hl.config({ input = { kb_options = "compose:menu", numlock_by_default = false, natural_scroll = true, touchpad = { natural_scroll = true } } })
 
     -- GNOME's cursor (Adwaita), a size up; without a theme Hyprland falls back to a small, low-contrast one
     hl.env("XCURSOR_THEME", "Adwaita")
