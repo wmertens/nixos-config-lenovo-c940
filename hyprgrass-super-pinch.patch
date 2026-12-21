@@ -1,0 +1,54 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index 69f5a14..033dcfa 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -62,6 +62,20 @@ static bool g_unloading = false;
+ // library goes away, so listeners left registered fire into freed config on the next reload (e.g. when a rebuilt
+ // plugin replaces this one) and abort Hyprland.
+ static CHyprSignalListener g_preReloadHook, g_reloadedHook, g_touchDownHook, g_touchUpHook, g_touchMoveHook;
++static CHyprSignalListener g_pinchBeginHook, g_pinchUpdateHook, g_pinchEndHook;
++
++// Hyprland runs its own touchpad gestures and then forwards the pinch to the window under the cursor anyway, so
++// e.g. a cursor_zoom gesture zooms the web page too. A pinch that starts with Super held is for the compositor:
++// run its gesture here and cancel the event, which stops Hyprland from doing both. Decided once, at the start,
++// so the window sees either the whole pinch or none of it.
++static bool g_pinchClaimed = false;
++
++template <typename E> static void runClaimedPinch(const E& ev, Event::SCallbackInfo& cbinfo, auto run) {
++    if (!g_pinchClaimed || cbinfo.cancelled)
++        return;
++    run(ev);
++    cbinfo.cancelled = true;
++}
+ 
+ void hkOnTouchDown(ITouch::SDownEvent ev, Event::SCallbackInfo& cbinfo) {
+     cbinfo.cancelled = g_pGestureManager->onTouchDown(ev);
+@@ -652,6 +666,19 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+     g_touchUpHook   = Event::bus()->m_events.input.touch.up.listen(hkOnTouchUp);
+     g_touchMoveHook = Event::bus()->m_events.input.touch.motion.listen(hkOnTouchMove);
+ 
++    auto& pinch      = Event::bus()->m_events.gesture.pinch;
++    g_pinchBeginHook = pinch.begin.listen([](const IPointer::SPinchBeginEvent& ev, Event::SCallbackInfo& cbinfo) {
++        g_pinchClaimed = static_cast<bool>(g_pInputManager->getModsFromAllKBs() & Input::HL_MODIFIER_META);
++        runClaimedPinch(ev, cbinfo, [](const auto& e) { g_pTrackpadGestures->gestureBegin(e); });
++    });
++    g_pinchUpdateHook = pinch.update.listen([](const IPointer::SPinchUpdateEvent& ev, Event::SCallbackInfo& cbinfo) {
++        runClaimedPinch(ev, cbinfo, [](const auto& e) { g_pTrackpadGestures->gestureUpdate(e); });
++    });
++    g_pinchEndHook = pinch.end.listen([](const IPointer::SPinchEndEvent& ev, Event::SCallbackInfo& cbinfo) {
++        runClaimedPinch(ev, cbinfo, [](const auto& e) { g_pTrackpadGestures->gestureEnd(e); });
++        g_pinchClaimed = false;
++    });
++
+     HyprlandAPI::reloadConfig();
+ 
+     g_pGestureManager       = std::make_unique<GestureManager>();
+@@ -662,6 +689,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+ 
+ APICALL EXPORT void PLUGIN_EXIT() {
+     g_unloading = true;
+-    for (auto* hook : {&g_preReloadHook, &g_reloadedHook, &g_touchDownHook, &g_touchUpHook, &g_touchMoveHook})
++    for (auto* hook : {&g_preReloadHook, &g_reloadedHook, &g_touchDownHook, &g_touchUpHook, &g_touchMoveHook,
++                       &g_pinchBeginHook, &g_pinchUpdateHook, &g_pinchEndHook})
+         hook->reset();
+ }

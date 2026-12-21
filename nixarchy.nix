@@ -22,10 +22,12 @@ let
     }).overrideAttrs
       (o: {
         # claim_fingers: stop 3-finger swipes from selecting text in the window under them (proposed upstream)
+        # super-pinch: a touchpad pinch with Super held (the magnifier, home/default.nix) no longer reaches the window
         # unload: replacing the plugin in a running Hyprland (a rebuild + switch) no longer aborts it
         patches = (o.patches or [ ]) ++ [
           ./hyprgrass-claim-fingers.patch
           ./hyprgrass-unload.patch
+          ./hyprgrass-super-pinch.patch
         ];
       });
   # macOS genie minimize/restore, drawn by the compositor (no resizing, no screen capture). The dock (wmertens.dock)

@@ -469,7 +469,7 @@ rec {
       o.bind("SUPER + CTRL + ALT + M", "Minimize (to scratchpad, Super+S shows it)", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
 
       -- Screen magnifier, with omarchy's Super+Ctrl+Z (in) and Super+Ctrl+Alt+Z (reset). Not plain Ctrl: apps zoom with that.
-      -- Touchpad: pinch, which follows the fingers; Hyprland only gives binds the wheel, not two-finger scrolling.
+      -- Touchpad: Super+pinch, which follows the fingers; Hyprland only gives binds the wheel, not two-finger scrolling.
       -- ponytail: Hyprland passes one notch per 300ms (binds.scroll_event_delay, shared with Super+scroll), hence the big step
       local function magnify(f)
         return function()
@@ -479,7 +479,7 @@ rec {
       end
       o.bind("SUPER + CTRL + mouse_down", "Magnify", magnify(1.4)) -- natural scrolling: down is the wheel rolled up
       o.bind("SUPER + CTRL + mouse_up", "Magnify less", magnify(1 / 1.4))
-      hl.gesture({ fingers = 2, direction = "pinch", mods = "SUPER + CTRL", action = "cursor_zoom", mode = "live" })
+      hl.gesture({ fingers = 2, direction = "pinch", mods = "SUPER", action = "cursor_zoom", mode = "live" })
 
       -- Flea's keys (flea.nix), in the boot entries that have it
       pcall(require, "hypr.flea-binds")
