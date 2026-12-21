@@ -307,12 +307,16 @@ rec {
       o.bind("ALT + SHIFT + TAB", "Previous window", cycle(-1))
       o.bind("ALT + grave", "Next window of app", cycle(1, true))
       o.bind("ALT + SHIFT + grave", "Previous window of app", cycle(-1, true))
-      -- Super+Shift+arrows (keyd z+x+c+v + ijkl): swap with the tile that way; at the monitor's edge, move to the monitor that way
+      -- Super+Shift+arrows (keyd z+x+c+v + ijkl): swap with the tile that way; with none there, turn a stacked pair
+      -- side by side (or the reverse) with the window on that side; else move to the monitor that way
       local function swap_or_monitor(d)
         return function()
           local w = hl.get_active_window()
           if not w or not w.workspace then return end
           local x1, y1, x2, y2 = w.at.x, w.at.y, w.at.x + w.size.x, w.at.y + w.size.y
+          -- Lua can't see dwindle's split tree: a tile within our width is stacked with us, one within our height is beside us
+          -- ponytail: an even 2x2 grid is both, so it isn't turned
+          local stacked, beside, first
           for _, t in ipairs(w.workspace:get_windows()) do
             if t.mapped and not t.floating and t.address ~= w.address then
               local tx1, ty1, tx2, ty2 = t.at.x, t.at.y, t.at.x + t.size.x, t.at.y + t.size.y
@@ -321,7 +325,15 @@ rec {
                 or (d == "u" and h and ty2 <= y1) or (d == "d" and h and ty1 >= y2) then
                 return hl.dispatch(hl.dsp.window.swap({ direction = d }))
               end
+              if not v and tx1 >= x1 - 2 and tx2 <= x2 + 2 then stacked, first = true, y1 < ty1 end
+              if not h and ty1 >= y1 - 2 and ty2 <= y2 + 2 then beside, first = true, x1 < tx1 end
             end
+          end
+          local sideways = d == "l" or d == "r"
+          if not w.floating and w.workspace.tiled_layout == "dwindle" and stacked ~= beside and (stacked or false) == sideways then
+            hl.dispatch(hl.dsp.layout("togglesplit"))
+            if first ~= (d == "l" or d == "u") then hl.dispatch(hl.dsp.layout("swapsplit")) end
+            return
           end
           local m = hl.get_monitor(d)
           if m then hl.dispatch(hl.dsp.window.move({ monitor = m.name })) end
@@ -329,7 +341,7 @@ rec {
       end
       for key, d in pairs({ LEFT = "l", RIGHT = "r", UP = "u", DOWN = "d" }) do
         hl.unbind("SUPER + SHIFT + " .. key)
-        o.bind("SUPER + SHIFT + " .. key, "Swap window " .. d .. ", or to the monitor there", swap_or_monitor(d))
+        o.bind("SUPER + SHIFT + " .. key, "Move window " .. d .. ": swap, turn the split, or to the monitor there", swap_or_monitor(d))
       end
       -- desktops, as GNOME's defaults (keyd z+v + u/o, z+x+c+v + u/o to take the window); r±1 may open a new empty one
       o.bind("SUPER + Page_Up", "Previous desktop", hl.dsp.focus({ workspace = "r-1" }))
@@ -455,6 +467,19 @@ rec {
         if wout_zoom.is(w) then wout_zoom.off(w) else wout_zoom.on(w) end
       end)
       o.bind("SUPER + CTRL + ALT + M", "Minimize (to scratchpad, Super+S shows it)", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
+
+      -- Screen magnifier, with omarchy's Super+Ctrl+Z (in) and Super+Ctrl+Alt+Z (reset). Not plain Ctrl: apps zoom with that.
+      -- Touchpad: pinch, which follows the fingers; Hyprland only gives binds the wheel, not two-finger scrolling.
+      -- ponytail: Hyprland passes one notch per 300ms (binds.scroll_event_delay, shared with Super+scroll), hence the big step
+      local function magnify(f)
+        return function()
+          local z = (hl.get_config("cursor.zoom_factor") or 1) * f
+          hl.config({ cursor = { zoom_factor = z < 1.05 and 1 or math.min(z, 10) } })
+        end
+      end
+      o.bind("SUPER + CTRL + mouse_down", "Magnify", magnify(1.4)) -- natural scrolling: down is the wheel rolled up
+      o.bind("SUPER + CTRL + mouse_up", "Magnify less", magnify(1 / 1.4))
+      hl.gesture({ fingers = 2, direction = "pinch", mods = "SUPER + CTRL", action = "cursor_zoom", mode = "live" })
 
       -- Flea's keys (flea.nix), in the boot entries that have it
       pcall(require, "hypr.flea-binds")
