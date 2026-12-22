@@ -24,10 +24,13 @@ let
         # claim_fingers: stop 3-finger swipes from selecting text in the window under them (proposed upstream)
         # super-pinch: a touchpad pinch with Super held (the magnifier, home/default.nix) no longer reaches the window
         # unload: replacing the plugin in a running Hyprland (a rebuild + switch) no longer aborts it
+        # border-offset: long-press resize on a border hit-tested a screen-local point against global window
+        # positions, so it never hit on a monitor not at 0,0 (eDP-1 sits below DP-2)
         patches = (o.patches or [ ]) ++ [
           ./hyprgrass-claim-fingers.patch
           ./hyprgrass-unload.patch
           ./hyprgrass-super-pinch.patch
+          ./hyprgrass-border-offset.patch
         ];
       });
   # macOS genie minimize/restore, drawn by the compositor (no resizing, no screen capture). The dock (wmertens.dock)
