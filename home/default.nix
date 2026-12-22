@@ -351,6 +351,31 @@ rec {
       o.bind("SUPER + Page_Down", "Next desktop", hl.dsp.focus({ workspace = "r+1" }))
       o.bind("SUPER + SHIFT + Page_Up", "Window to previous desktop", hl.dsp.window.move({ workspace = "r-1" }))
       o.bind("SUPER + SHIFT + Page_Down", "Window to next desktop", hl.dsp.window.move({ workspace = "r+1" }))
+      -- Linked desktops: when the focused monitor changes desktop, the other monitors show the same number (Omarchy
+      -- gives each monitor its own 1-10, default/hypr/monitor-workspaces.lua). On the event rather than the keys, so
+      -- Super+N, Page Up/Down, swipes, the overview and the bar all link. Only the focused monitor reports a change;
+      -- the others following it don't. The pointer stays put.
+      local function slot_of(ws) return (ws.id - 1) % o.workspaces.slots + 1 end
+      local linking = false
+      hl.on("workspace.active", function(ws)
+        local here = hl.get_active_monitor()
+        if linking or not ws or ws.special or ws.id < 1 or not ws.monitor or not here or ws.monitor.name ~= here.name then return end
+        local slot, pos, moved = slot_of(ws), hl.get_cursor_pos(), false
+        linking = true
+        for _, m in ipairs(hl.get_monitors()) do
+          local a = m.active_workspace
+          if m.name ~= here.name and not m.is_mirror and not (a and a.id > 0 and slot_of(a) == slot) then
+            o.workspaces.focus(slot, m.name)()
+            moved = true
+          end
+        end
+        if moved then
+          hl.dispatch(hl.dsp.focus({ workspace = tostring(ws.id) }))
+          -- after Hyprland's own warp to the refocused monitor, which comes later
+          if pos then hl.timer(function() hl.dispatch(hl.dsp.cursor.move({ x = pos.x, y = pos.y })) end, { type = "oneshot", timeout = 1 }) end
+        end
+        linking = false
+      end)
       o.bind("${H}R", "Home folder", "omarchy-launch-nautilus")
       o.bind("${H}P", "Screenshot", "omarchy-capture-screenshot") -- keyd Macro+R (Colemak P), like GNOME
       o.bind("SUPER + I", "Lock", "omarchy-system-lock")
