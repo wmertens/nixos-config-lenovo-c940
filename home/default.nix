@@ -492,7 +492,9 @@ rec {
     -- managed by home-manager
     -- Apple wireless keyboard has no NumLock key; with NumLock on, hid_apple turns UIOJKLM into a keypad.
     -- natural scrolling for touchpad and mouse, as in GNOME (omarchy turns it off for the touchpad)
-    hl.config({ input = { kb_options = "compose:menu", numlock_by_default = false, natural_scroll = true, touchpad = { natural_scroll = true } } })
+    hl.config({ input = { kb_options = "compose:menu", numlock_by_default = false, natural_scroll = true, touchpad = { natural_scroll = true },
+      -- unbound, Hyprland maps touches onto the focused monitor; the panel does not say which output it is
+      touchdevice = { output = "eDP-1" } } })
 
     -- GNOME's cursor (Adwaita), a size up; without a theme Hyprland falls back to a small, low-contrast one
     hl.env("XCURSOR_THEME", "Adwaita")
