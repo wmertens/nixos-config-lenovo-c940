@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "wmertens.next-meeting",
+  "name": "Next meeting",
+  "version": "1.0.0",
+  "author": "wmertens",
+  "description": "Time to the next meeting; blinks over everything until an online one is joined or dismissed",
+  "kinds": ["service", "bar-widget"],
+  "entryPoints": { "service": "Service.qml", "barWidget": "BarWidget.qml" },
+  "barWidget": { "displayName": "Next meeting", "description": "Time to the next meeting; click joins it", "category": "Tools", "allowMultiple": false, "defaultSection": "centerEnd" }
+}

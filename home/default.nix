@@ -103,6 +103,9 @@ rec {
   # bar widget: keyd on/off, Colemak/qwerty, caps, active layer (needs the keyd group, keyboard.nix)
   xdg.configFile."omarchy/plugins/wmertens.keyd".source =
     config.lib.file.mkOutOfStoreSymlink "/home/${user}/Projects/wout-config/home/omarchy-keyd";
+  # bar widget: time to the next meeting, and a blinking full-screen alert before online ones
+  xdg.configFile."omarchy/plugins/wmertens.next-meeting".source =
+    config.lib.file.mkOutOfStoreSymlink "/home/${user}/Projects/wout-config/home/omarchy-next-meeting";
 
   # Slack-tab hotkey: the unpacked extension (load ~/.config/slack-tab-extension in each Chrome profile) pings this host
   xdg.configFile."slack-tab-extension".source = ./slack-tab-extension;
@@ -565,6 +568,11 @@ rec {
 
   home.packages = with pkgs; [
     wout-scripts
+    # calendar fetcher for the wmertens.next-meeting bar widget
+    (writers.writePython3Bin "next-meeting" {
+      libraries = [ python3Packages.recurring-ical-events ];
+      doCheck = false; # flake8
+    } (builtins.readFile ./omarchy-next-meeting/next-meeting.py))
 
     (lib.hiPrio minimize-wrapper)
     bashInteractive

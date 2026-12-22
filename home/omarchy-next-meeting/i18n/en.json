@@ -1,0 +1,21 @@
+{
+  "minutes": "%1m",
+  "hours": "%1h%2",
+  "now": "now",
+  "label": "󰃰 %1 · %2",
+  "untitled": "Meeting",
+  "day.next": "Next:",
+  "day.tomorrow": "Tomorrow:",
+  "agenda.in": "%1 %2",
+  "agenda.event": "%1 %2",
+  "agenda.free": "    free %1 (%2)",
+  "tooltip.join": "Click: join the next one · Right-click: refresh",
+  "tooltip.nolink": "Next one has no meeting link · Right-click: refresh",
+  "failed": "Could not refresh: %1",
+  "setup": "Add your calendars' secret iCal links to\n~/.config/next-meeting/urls, then right-click here",
+  "broken": "next-meeting failed; run it in a terminal to see why",
+  "alert.in": "starts in %1",
+  "alert.started": "STARTED %1 ago",
+  "alert.join": "JOIN",
+  "alert.dismiss": "Dismiss"
+}
