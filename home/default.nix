@@ -514,6 +514,35 @@ rec {
         if not w then return end
         if wout_zoom.is(w) then wout_zoom.off(w) else wout_zoom.on(w) end
       end)
+      -- While the overview is open the desktop shows its plain layout: Hyprspace puts back maximized and fullscreen
+      -- windows itself, these un-zoom a zoomed one (hyprspace-click-maximize.patch). Closing it by clicking a window
+      -- focuses that one and hands it the zoom (Hyprspace: the maximize). The zoom of a desktop left through the
+      -- overview waits until it's on screen again, as zooming focuses the window.
+      local overview_zoom = nil
+      local function rezoom()
+        local w, ws = overview_zoom and hl.get_window(addr(overview_zoom)), hl.get_active_workspace()
+        if w and ws and w.workspace and w.workspace.id == ws.id then
+          overview_zoom = nil
+          wout_zoom.on(w)
+        end
+      end
+      function hyprspace_on_show()
+        local ws = hl.get_active_workspace()
+        for _, w in ipairs(ws and hl.get_workspace_windows(tostring(ws.id)) or {}) do
+          if wout_zoom.is(w) then
+            overview_zoom = w.address
+            wout_zoom.off(w)
+          end
+        end
+      end
+      function hyprspace_on_hide(clicked)
+        if clicked then
+          hl.dispatch(hl.dsp.focus({ window = addr(clicked) }))
+          if overview_zoom then overview_zoom = clicked end
+        end
+        rezoom()
+      end
+      hl.on("workspace.active", rezoom)
       o.bind("SUPER + CTRL + ALT + M", "Minimize (to scratchpad, Super+S shows it)", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
 
       -- Screen magnifier, with omarchy's Super+Ctrl+Z (in) and Super+Ctrl+Alt+Z (reset). Not plain Ctrl: apps zoom with that.

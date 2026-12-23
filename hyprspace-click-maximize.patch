@@ -1,0 +1,119 @@
+diff --git a/src/Input.cpp b/src/Input.cpp
+index d16863a..227b7ea 100644
+--- a/src/Input.cpp
++++ b/src/Input.cpp
+@@ -98,7 +98,13 @@ bool CHyprspaceWidget::buttonEvent(bool pressed, Vector2D coords) {
+         if (config.exitOnSwitch->value() && active) hide();
+     }
+     // click elsewhere to exit overview
+-    else if (config.exitOnClick->value() && targetWorkspace == nullptr && active && couldExit && !pressed) hide();
++    else if (config.exitOnClick->value() && targetWorkspace == nullptr && active && couldExit && !pressed) {
++        // a window clicked below the panel: hide() gives it the maximize, the Lua hook focus (and zoom)
++        const auto owner = getOwner();
++        if (owner && coords.y > owner->m_position.y + config.panelHeight->value() + config.reservedArea->value())
++            clickedWindow = Desktop::viewState()->hitTest().windowAt(coords, Desktop::View::WINDOW_ONLY, nullptr);
++        hide();
++    }
+ 
+     return Return;
+ }
+diff --git a/src/Overview.cpp b/src/Overview.cpp
+index 6872b06..1efa7ee 100644
+--- a/src/Overview.cpp
++++ b/src/Overview.cpp
+@@ -4,6 +4,8 @@
+ #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
+ #include <hyprland/src/state/WorkspaceState.hpp>
+ #include <hyprland/src/state/MonitorState.hpp>
++#include <hyprland/src/config/lua/ConfigManager.hpp>
++#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
+ 
+ CHyprspaceWidget::CHyprspaceWidget(uint64_t inOwnerID) {
+     ownerID = inOwnerID;
+@@ -30,9 +32,21 @@ PHLMONITOR CHyprspaceWidget::getOwner() {
+     return State::monitorState()->query().id(ownerID).run();
+ }
+ 
++// later, from the event loop: show() and hide() can be called from Lua, which isn't re-entrant
++void evalLua(const std::string& code) {
++    g_pEventLoopManager->doLater([code] {
++        if (!Config::mgr() || Config::mgr()->type() != Config::CONFIG_LUA)
++            return;
++        auto lua = dynamicPointerCast<Config::Lua::CConfigManager>(WP<Config::IConfigManager>(Config::mgr()));
++        if (auto err = lua->eval(code))
++            Log::logger->log(Log::ERR, "[Hyprspace] {}", *err);
++    });
++}
++
+ void CHyprspaceWidget::show() {
+     auto owner = getOwner();
+     if (!owner) return;
++    const bool wasActive = active;
+ 
+     if (prevFullscreen.empty()) {
+         // unfullscreen all windows
+@@ -76,11 +90,17 @@ void CHyprspaceWidget::show() {
+     updateLayout();
+     g_pHyprRenderer->damageMonitor(owner);
+     owner->scheduleFrame();
++
++    if (!wasActive)
++        evalLua("if hyprspace_on_show then hyprspace_on_show() end");
+ }
+ 
+ void CHyprspaceWidget::hide() {
+     auto owner = getOwner();
+     if (!owner) return;
++    const bool wasActive = active;
++    const auto clicked = clickedWindow.lock();
++    clickedWindow.reset();
+ 
+     // restore layer state
+     for (auto& ls : owner->m_layerSurfaceLayers[2]) {
+@@ -105,8 +125,10 @@ void CHyprspaceWidget::hide() {
+ 
+     // restore fullscreen state
+     for (auto& fs : prevFullscreen) {
+-        const auto w = std::get<0>(fs).lock();
++        auto w = std::get<0>(fs).lock();
+         if (!w) continue;
++        if (clicked && clicked->m_workspace == w->m_workspace)
++            w = clicked;
+         const auto oFullscreenMode = std::get<1>(fs);
+         Fullscreen::controller()->setFullscreenMode(w, oFullscreenMode, std::nullopt, std::nullopt, Fullscreen::FULLSCREEN_MUTATION_TRANSFER);
+     }
+@@ -122,6 +144,10 @@ void CHyprspaceWidget::hide() {
+ 
+     updateLayout();
+     owner->scheduleFrame();
++
++    if (wasActive)
++        evalLua(std::format("if hyprspace_on_hide then hyprspace_on_hide({}) end",
++                            clicked ? std::format("\"0x{:x}\"", reinterpret_cast<uintptr_t>(clicked.get())) : "nil"));
+ }
+ 
+ void CHyprspaceWidget::updateConfig() {
+diff --git a/src/Overview.hpp b/src/Overview.hpp
+index f54242c..1d8b973 100644
+--- a/src/Overview.hpp
++++ b/src/Overview.hpp
+@@ -15,6 +15,9 @@ struct SOverviewWorkspace {
+     Workspace::WorkspaceIDContainer numbered = 0;
+ };
+ 
++// runs Lua in the config (hooks like hyprspace_on_show), when the config is Lua
++void evalLua(const std::string& code);
++
+ class CHyprspaceWidget {
+ 
+     bool active = false;
+@@ -38,6 +41,9 @@ class CHyprspaceWidget {
+     // the tile a press started on, to tell a desktop dragged onto another from a click
+     std::optional<SOverviewWorkspace> pressedTile;
+ 
++    // a window clicked to close the overview: it takes the maximize of its desktop (hide())
++    PHLWINDOWREF clickedWindow;
++
+     // for click-to-exit
+     std::chrono::system_clock::time_point lastPressedTime = std::chrono::high_resolution_clock::now();
+ 

@@ -61,6 +61,8 @@ let
         patches = [
           ./hyprspace-drag-reorder.patch
           ./hyprspace-reveal.patch
+          # hooks hyprspace_on_show/_on_hide (home/default.nix); a window clicked to close it takes the maximize
+          ./hyprspace-click-maximize.patch
         ];
       };
 in
