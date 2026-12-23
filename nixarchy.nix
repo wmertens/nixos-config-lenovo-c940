@@ -54,7 +54,15 @@ let
   # the workspace overview (touch.lua)
   hyprspace =
     (pkgs.hyprlandPlugins.override { hyprland = config.programs.hyprland.package; }).hyprspace.overrideAttrs
-      { src = flakeInputs.hyprspace; };
+      {
+        src = flakeInputs.hyprspace;
+        # drag a desktop onto another to move it there (hyprspace_workspace_drop, home/default.nix)
+        # thumbnails stay put while the panel opens, it uncovers them: moving ones shimmer. Also hl.plugin.overview.is_open()
+        patches = [
+          ./hyprspace-drag-reorder.patch
+          ./hyprspace-reveal.patch
+        ];
+      };
 in
 {
   imports = [
@@ -130,7 +138,9 @@ in
           -- disableGestures: its own 3-finger touchpad swipe; the gestures here do that
           -- autoDrag off: a touch on a window starts dragging it, and closing the overview mid-swipe
           -- leaves it stuck mid-drag (unsnapped until Escape)
-          overview = { panelHeight = 180, exitOnSwitch = true, disableGestures = true, autoDrag = 0 },
+          -- affectStrut off: the panel covers the top of the desktop instead of pushing every desktop's windows down,
+          -- which made the thumbnails jump
+          overview = { panelHeight = 180, exitOnSwitch = true, disableGestures = true, autoDrag = 0, affectStrut = 0 },
         },
         -- a desktop swipe completes past 15% of the screen instead of 50% (touchpad too)
         gestures = { workspace_swipe_cancel_ratio = 0.15 },
@@ -142,8 +152,7 @@ in
       })
       -- 3-finger swipes up/down, touchpad and touchscreen, move through three levels:
       -- Omarchy's menu (up), the desktop, overview of all desktops (down; tap a desktop to go there).
-      -- The overview reserves its panel's height at the top of the monitor; that's how we see it's open.
-      local function overview_open() return hl.get_active_monitor().reserved.top >= 180 end
+      local function overview_open() return hl.plugin.overview.is_open() end
       local function menu_open()
         local p = io.popen(os.getenv("OMARCHY_PATH") .. "/bin/omarchy-shell shell openPanels 2>/dev/null")
         local panels = p:read("*a")

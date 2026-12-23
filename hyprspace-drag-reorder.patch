@@ -1,0 +1,53 @@
+diff --git a/src/Input.cpp b/src/Input.cpp
+index f4060a4..d16863a 100644
+--- a/src/Input.cpp
++++ b/src/Input.cpp
+@@ -3,6 +3,8 @@
+ #include <hyprland/src/state/WorkspaceState.hpp>
+ #include <hyprland/src/state/MonitorState.hpp>
+ 
++#include <hyprland/src/config/lua/ConfigManager.hpp>
++
+ #include "Overview.hpp"
+ #include "Globals.hpp"
+ 
+@@ -32,6 +34,9 @@ bool CHyprspaceWidget::buttonEvent(bool pressed, Vector2D coords) {
+         }
+     }
+ 
++    const auto pressedOn = pressedTile;
++    pressedTile = pressed ? hovered : std::nullopt;
++
+     PHLWORKSPACE targetWorkspace = nullptr;
+     if (hovered) {
+         if (hovered->special)
+@@ -70,6 +75,15 @@ bool CHyprspaceWidget::buttonEvent(bool pressed, Vector2D coords) {
+         }
+         updateLayout();
+     }
++    // desktop dropped on another: the config's Lua hyprspace_workspace_drop(from, to) reorders them
++    else if (!pressed && hovered && pressedOn && !hovered->special && !pressedOn->special && hovered->numbered != pressedOn->numbered) {
++        if (Config::mgr() && Config::mgr()->type() == Config::CONFIG_LUA) {
++            auto lua = dynamicPointerCast<Config::Lua::CConfigManager>(WP<Config::IConfigManager>(Config::mgr()));
++            if (auto err = lua->eval(std::format("if hyprspace_workspace_drop then hyprspace_workspace_drop({}, {}) end", pressedOn->numbered, hovered->numbered)))
++                Log::logger->log(Log::ERR, "[Hyprspace] workspace drop: {}", *err);
++        }
++        updateLayout();
++    }
+     // click workspace to change to workspace and exit overview
+     else if (targetWorkspace && !pressed) {
+         auto owner = getOwner();
+diff --git a/src/Overview.hpp b/src/Overview.hpp
+index 8fc11b3..f54242c 100644
+--- a/src/Overview.hpp
++++ b/src/Overview.hpp
+@@ -35,6 +35,9 @@ class CHyprspaceWidget {
+     // for storing the layer alpha values prior to overview activation (which sets all panel to transparent when configured)
+     std::vector<std::tuple<PHLLS, float>> oLayerAlpha;
+ 
++    // the tile a press started on, to tell a desktop dragged onto another from a click
++    std::optional<SOverviewWorkspace> pressedTile;
++
+     // for click-to-exit
+     std::chrono::system_clock::time_point lastPressedTime = std::chrono::high_resolution_clock::now();
+ 

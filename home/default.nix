@@ -376,6 +376,26 @@ rec {
         end
         linking = false
       end)
+      -- A desktop dragged onto another in the overview (hyprspace-drag-reorder.patch) takes its place on every
+      -- monitor, and the ones in between shift over. Renumbered rather than refilled, so windows keep their layout.
+      -- ponytail: o.workspaces' record of guest desktops from an unplugged monitor isn't renumbered along
+      function hyprspace_workspace_drop(from, to)
+        local a, b = slot_of({ id = from }), slot_of({ id = to })
+        local moves = {}
+        for _, ws in ipairs(hl.get_workspaces()) do
+          if not ws.special and ws.id > 0 then
+            local s = slot_of(ws)
+            -- s == a goes to b; the rest of a..b shifts one toward a
+            if (s - a) * (s - b) <= 0 then
+              moves[#moves + 1] = { ws.id, ws.id - s + (s == a and b or s + (a < b and -1 or 1)) }
+            end
+          end
+        end
+        -- change_id refuses a taken id: park them all first
+        local function change(old, new) hl.dispatch(hl.dsp.workspace.change_id({ workspace = tostring(old), id = new })) end
+        for i, m in ipairs(moves) do change(m[1], 100000 + i) end
+        for i, m in ipairs(moves) do change(100000 + i, m[2]) end
+      end
       o.bind("${H}R", "Home folder", "omarchy-launch-nautilus")
       o.bind("${H}P", "Screenshot", "omarchy-capture-screenshot") -- keyd Macro+R (Colemak P), like GNOME
       o.bind("SUPER + I", "Lock", "omarchy-system-lock")
