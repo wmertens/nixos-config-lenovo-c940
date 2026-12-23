@@ -1,5 +1,39 @@
+KZDKM/Hyprspace touchpad-scroll-step PR, rebased over hyprspace-click-maximize.patch
+
+diff --git a/README.md b/README.md
+index 9c3acd0..d2e64f6 100644
+--- a/README.md
++++ b/README.md
+@@ -215,6 +215,7 @@ end, { description = "Toggle Hyprspace overview on all monitors" })
+ - `plugin:overview:showSpecialWorkspace` defaults to false
+ - `plugin:overview:disableGestures`
+ - `plugin:overview:reverseSwipe` reverses the direction of swipe gesture, for macOS peeps?
++- `plugin:overview:touchpadScrollStep` how far a vertical touchpad (or other continuous) scroll outside the panel goes to switch one workspace, in raw scroll units before Hyprland's scroll factors (default: 60). Set to 0 to switch on every scroll event, as a mouse wheel does.
+ - `plugin:overview:exitKey` key used to exit overview mode (default: Escape). Leave empty to disable keyboard exit.
+ - Touchpad gesture behavior follows Hyprland workspace swipe behavior
+   - `gestures:workspace_swipe_fingers`
+diff --git a/src/Globals.hpp b/src/Globals.hpp
+index 3d74d81..d1be752 100644
+--- a/src/Globals.hpp
++++ b/src/Globals.hpp
+@@ -130,6 +130,7 @@ struct SConfig {
+ 
+     SP<Config::Values::CIntValue> disableGestures;
+     SP<Config::Values::CIntValue> reverseSwipe;
++    SP<Config::Values::CIntValue> touchpadScrollStep;
+ 
+     SP<Config::Values::CIntValue> disableBlur;
+     SP<Config::Values::CFloatValue> overrideAnimSpeed;
+@@ -176,6 +177,7 @@ inline SConfig config = {
+ 
+     .disableGestures = makeShared<Config::Values::CIntValue>("plugin:overview:disableGestures", "description", 1),
+     .reverseSwipe = makeShared<Config::Values::CIntValue>("plugin:overview:reverseSwipe", "description", 0),
++    .touchpadScrollStep = makeShared<Config::Values::CIntValue>("plugin:overview:touchpadScrollStep", "description", 60),
+ 
+     .disableBlur = makeShared<Config::Values::CIntValue>("plugin:overview:disableBlur", "description", 0),
+     .overrideAnimSpeed = makeShared<Config::Values::CFloatValue>("plugin:overview:overrideAnimSpeed", "description", 0.0),
 diff --git a/src/Input.cpp b/src/Input.cpp
-index 227b7ea..d0a7aeb 100644
+index 227b7ea..86b9843 100644
 --- a/src/Input.cpp
 +++ b/src/Input.cpp
 @@ -109,7 +109,7 @@ bool CHyprspaceWidget::buttonEvent(bool pressed, Vector2D coords) {
@@ -11,25 +45,43 @@ index 227b7ea..d0a7aeb 100644
  
      const auto owner = getOwner();
      CBox widgetBox = {owner->m_position.x, owner->m_position.y - curYOffset->value(), owner->m_transformedSize.x, (config.panelHeight->value() + config.reservedArea->value()) * owner->m_scale};
-@@ -123,6 +123,16 @@ bool CHyprspaceWidget::axisEvent(double delta, wl_pointer_axis axis, Vector2D co
+@@ -123,6 +123,21 @@ bool CHyprspaceWidget::axisEvent(double delta, wl_pointer_axis axis, Vector2D co
      }
      // otherwise, scroll to switch active workspace (vertical scroll only)
      else if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
-+        // A touchpad sends a stream of small deltas, a wheel one per notch: one desktop per stretch of the stream.
-+        // ponytail: fixed step, a config value if it needs tuning per touchpad
-+        constexpr double TOUCHPAD_STEP = 60.;
-+        if (source == WL_POINTER_AXIS_SOURCE_FINGER || source == WL_POINTER_AXIS_SOURCE_CONTINUOUS) {
++        // A touchpad sends a stream of small deltas, a wheel one per notch: one workspace per stretch of the stream.
++        const double step = config.touchpadScrollStep->value();
++        if (step > 0 && (source == WL_POINTER_AXIS_SOURCE_FINGER || source == WL_POINTER_AXIS_SOURCE_CONTINUOUS)) {
++            // a new stretch starts when the fingers lift (a 0 delta) or the direction turns
++            if (delta == 0 || std::signbit(delta) != std::signbit(scrollAccum))
++                scrollAccum = 0.;
 +            scrollAccum += delta;
-+            if (std::abs(scrollAccum) < TOUCHPAD_STEP)
++            if (std::abs(scrollAccum) < step)
 +                return false;
 +            delta = scrollAccum;
 +            scrollAccum = 0.;
 +        }
++        // a 0 delta is a touchpad's finger-lift stop, not a scroll
++        if (delta == 0)
++            return false;
          if (auto next = relativeNumberedWorkspace(getOwner(), delta < 0 ? -1 : 1))
              getOwner()->changeWorkspace(next);
      }
+diff --git a/src/Overview.cpp b/src/Overview.cpp
+index 1efa7ee..546bca8 100644
+--- a/src/Overview.cpp
++++ b/src/Overview.cpp
+@@ -48,6 +48,8 @@ void CHyprspaceWidget::show() {
+     if (!owner) return;
+     const bool wasActive = active;
+ 
++    scrollAccum = 0.;
++
+     if (prevFullscreen.empty()) {
+         // unfullscreen all windows
+         for (auto& w_ws : State::workspaceState()->workspaces()) {
 diff --git a/src/Overview.hpp b/src/Overview.hpp
-index 1d8b973..c6a4259 100644
+index bab832f..4c93954 100644
 --- a/src/Overview.hpp
 +++ b/src/Overview.hpp
 @@ -58,6 +58,9 @@ class CHyprspaceWidget {
@@ -52,7 +104,7 @@ index 1d8b973..c6a4259 100644
      bool isSwiping();
  
 diff --git a/src/main.cpp b/src/main.cpp
-index 0b35005..b9bf876 100644
+index a77816c..c87c312 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
 @@ -168,7 +168,7 @@ void onMouseAxis(const IPointer::SAxisEvent& event, SCallbackInfo& info) {
@@ -64,3 +116,11 @@ index 0b35005..b9bf876 100644
              }
          }
      }
+@@ -423,6 +423,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE inHandle) {
+ 
+     HyprlandAPI::addConfigValueV2(pHandle, config.disableGestures);
+     HyprlandAPI::addConfigValueV2(pHandle, config.reverseSwipe);
++    HyprlandAPI::addConfigValueV2(pHandle, config.touchpadScrollStep);
+ 
+     HyprlandAPI::addConfigValueV2(pHandle, config.disableBlur);
+     HyprlandAPI::addConfigValueV2(pHandle, config.overrideAnimSpeed);

@@ -56,11 +56,15 @@ let
     (pkgs.hyprlandPlugins.override { hyprland = config.programs.hyprland.package; }).hyprspace.overrideAttrs
       {
         src = flakeInputs.hyprspace;
-        # drag a desktop onto another to move it there (hyprspace_workspace_drop, home/default.nix)
-        # thumbnails stay put while the panel opens, it uncovers them: moving ones shimmer. Also hl.plugin.overview.is_open()
+        # sent upstream (KZDKM/Hyprspace), drop once merged: touchpad-scroll #250, reveal-tiles #251, lua-is-open #252;
+        # events to replace the drop/show/hide hooks: #253
         patches = [
+          # drag a desktop onto another to move it there (hyprspace_workspace_drop, home/default.nix)
           ./hyprspace-drag-reorder.patch
-          ./hyprspace-reveal.patch
+          # revealTiles: thumbnails stay put while the panel opens, it uncovers them: moving ones shimmer
+          ./hyprspace-reveal-tiles.patch
+          # hl.plugin.overview.is_open()
+          ./hyprspace-lua-is-open.patch
           # hooks hyprspace_on_show/_on_hide (home/default.nix); a window clicked to close it takes the maximize
           ./hyprspace-click-maximize.patch
           # touchpad scrolling over the desktop switches one desktop per stretch, not one per event
@@ -143,8 +147,8 @@ in
           -- autoDrag off: a touch on a window starts dragging it, and closing the overview mid-swipe
           -- leaves it stuck mid-drag (unsnapped until Escape)
           -- affectStrut off: the panel covers the top of the desktop instead of pushing every desktop's windows down,
-          -- which made the thumbnails jump
-          overview = { panelHeight = 180, exitOnSwitch = true, disableGestures = true, autoDrag = 0, affectStrut = 0 },
+          -- which made the thumbnails jump; revealTiles: the opening panel uncovers them instead of sliding them
+          overview = { panelHeight = 180, exitOnSwitch = true, disableGestures = true, autoDrag = 0, affectStrut = 0, revealTiles = 1 },
         },
         -- a desktop swipe completes past 15% of the screen instead of 50% (touchpad too)
         gestures = { workspace_swipe_cancel_ratio = 0.15 },

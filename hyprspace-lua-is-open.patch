@@ -1,0 +1,75 @@
+From 7b95fc533c96f43fda943bc039d9a1bbc1be041c Mon Sep 17 00:00:00 2001
+From: Wout Mertens <Wout.Mertens@gmail.com>
+Date: Wed, 23 Dec 2026 14:14:05 +0100
+Subject: [PATCH] Lua: hl.plugin.overview.is_open()
+
+Lets a config ask whether the overview is open on the current monitor, the
+one toggle/open/close act on, e.g. to make a gesture or bind do something else
+while it is. getWidgetForMonitor is now declared in Overview.hpp.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ README.md        |  1 +
+ src/Lua.cpp      | 10 ++++++++++
+ src/Overview.hpp |  3 +++
+ 3 files changed, 14 insertions(+)
+
+diff --git a/README.md b/README.md
+index ffc3e9c..66f5f3b 100644
+--- a/README.md
++++ b/README.md
+@@ -152,6 +152,7 @@ The following Lua functions are available:
+ *   `hl.plugin.overview.toggle(arg)`: Toggles the overview on the current monitor.
+ *   `hl.plugin.overview.open(arg)`: Opens the overview on the current monitor.
+ *   `hl.plugin.overview.close(arg)`: Closes the overview on the current monitor.
++*   `hl.plugin.overview.is_open()`: A query, not a dispatcher: takes no argument and returns `true` when the overview is open on the current monitor (the one under the cursor, as for the functions above).
+ 
+ #### 3. Examples
+ 
+diff --git a/src/Lua.cpp b/src/Lua.cpp
+index c52f636..06a5c63 100644
+--- a/src/Lua.cpp
++++ b/src/Lua.cpp
+@@ -1,6 +1,8 @@
+ #include "Lua.hpp"
+ #include "Globals.hpp"
+ #include <hyprland/src/config/ConfigManager.hpp>
++#include <hyprland/src/state/MonitorState.hpp>
++#include "Overview.hpp"
+ 
+ extern "C" {
+     #include <lua.h>
+@@ -19,10 +21,18 @@ int luaDispatcherWrapper(lua_State* L) {
+     return 1;
+ }
+ 
++// whether the overview is open on the monitor under the cursor, the one toggle/open/close act on
++static int luaIsOpen(lua_State* L) {
++    const auto widget = getWidgetForMonitor(State::monitorState()->query().vec(g_pInputManager->getMouseCoordsInternal()).run());
++    lua_pushboolean(L, widget && widget->isActive());
++    return 1;
++}
++
+ void registerLuaBindings(HANDLE handle) {
+     if (Config::mgr() && Config::mgr()->type() == Config::CONFIG_LUA) {
+         HyprlandAPI::addLuaFunction(handle, "overview", "toggle", luaDispatcherWrapper<Dispatchers::dispatchToggleOverview>);
+         HyprlandAPI::addLuaFunction(handle, "overview", "open", luaDispatcherWrapper<Dispatchers::dispatchOpenOverview>);
+         HyprlandAPI::addLuaFunction(handle, "overview", "close", luaDispatcherWrapper<Dispatchers::dispatchCloseOverview>);
++        HyprlandAPI::addLuaFunction(handle, "overview", "is_open", luaIsOpen);
+     }
+ }
+\ No newline at end of file
+diff --git a/src/Overview.hpp b/src/Overview.hpp
+index 8fc11b3..1fd99ce 100644
+--- a/src/Overview.hpp
++++ b/src/Overview.hpp
+@@ -81,3 +81,6 @@ public:
+     bool endSwipe(IPointer::SSwipeEndEvent);
+ 
+ };
++
++// defined in main.cpp
++std::shared_ptr<CHyprspaceWidget> getWidgetForMonitor(PHLMONITORREF pMonitor);
+-- 
+2.56.1
+
