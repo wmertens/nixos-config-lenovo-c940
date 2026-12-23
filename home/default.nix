@@ -449,6 +449,15 @@ rec {
       end
       local function retag(w, t) hl.dispatch(hl.dsp.window.tag({ tag = t, window = addr(w.address) })) end
       function wout_zoom.is(w) return tag(w, "zoomed") == true end
+      -- Focusing warps the cursor: the overview's un-zoom and re-zoom hold it in place, until the zoom is done (a tiled
+      -- window's comes once its placeholder has opened). After Hyprland's own warp, which comes later.
+      local held = nil
+      function wout_zoom.hold_cursor() held = hl.get_cursor_pos() end
+      function wout_zoom.release_cursor()
+        local p = held
+        held = nil
+        if p then hl.timer(function() hl.dispatch(hl.dsp.cursor.move({ x = p.x, y = p.y })) end, { type = "oneshot", timeout = 1 }) end
+      end
       local function fill(w)
         local m, t = w.monitor, addr(w.address)
         local r = m.reserved or {}
@@ -461,6 +470,7 @@ rec {
         hl.dispatch(hl.dsp.window.tag({ tag = "+zoomed", window = t }))
         hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = t }))
         hl.dispatch(hl.dsp.focus({ window = t }))
+        wout_zoom.release_cursor()
       end
       function wout_zoom.on(w)
         if not w.monitor or wout_zoom.is(w) or w.class == PH then return end
@@ -527,6 +537,7 @@ rec {
         end
       end
       function hyprspace_on_show()
+        wout_zoom.hold_cursor()
         local ws = hl.get_active_workspace()
         for _, w in ipairs(ws and hl.get_workspace_windows(tostring(ws.id)) or {}) do
           if wout_zoom.is(w) then
@@ -534,13 +545,16 @@ rec {
             wout_zoom.off(w)
           end
         end
+        wout_zoom.release_cursor()
       end
       function hyprspace_on_hide(clicked)
+        wout_zoom.hold_cursor()
         if clicked then
           hl.dispatch(hl.dsp.focus({ window = addr(clicked) }))
           if overview_zoom then overview_zoom = clicked end
         end
         rezoom()
+        if not pending then wout_zoom.release_cursor() end -- else fill() does, once the placeholder is there
       end
       hl.on("workspace.active", rezoom)
       o.bind("SUPER + CTRL + ALT + M", "Minimize (to scratchpad, Super+S shows it)", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))

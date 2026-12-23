@@ -1,0 +1,66 @@
+diff --git a/src/Input.cpp b/src/Input.cpp
+index 227b7ea..d0a7aeb 100644
+--- a/src/Input.cpp
++++ b/src/Input.cpp
+@@ -109,7 +109,7 @@ bool CHyprspaceWidget::buttonEvent(bool pressed, Vector2D coords) {
+     return Return;
+ }
+ 
+-bool CHyprspaceWidget::axisEvent(double delta, wl_pointer_axis axis, Vector2D coords) {
++bool CHyprspaceWidget::axisEvent(double delta, wl_pointer_axis axis, wl_pointer_axis_source source, Vector2D coords) {
+ 
+     const auto owner = getOwner();
+     CBox widgetBox = {owner->m_position.x, owner->m_position.y - curYOffset->value(), owner->m_transformedSize.x, (config.panelHeight->value() + config.reservedArea->value()) * owner->m_scale};
+@@ -123,6 +123,16 @@ bool CHyprspaceWidget::axisEvent(double delta, wl_pointer_axis axis, Vector2D co
+     }
+     // otherwise, scroll to switch active workspace (vertical scroll only)
+     else if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
++        // A touchpad sends a stream of small deltas, a wheel one per notch: one desktop per stretch of the stream.
++        // ponytail: fixed step, a config value if it needs tuning per touchpad
++        constexpr double TOUCHPAD_STEP = 60.;
++        if (source == WL_POINTER_AXIS_SOURCE_FINGER || source == WL_POINTER_AXIS_SOURCE_CONTINUOUS) {
++            scrollAccum += delta;
++            if (std::abs(scrollAccum) < TOUCHPAD_STEP)
++                return false;
++            delta = scrollAccum;
++            scrollAccum = 0.;
++        }
+         if (auto next = relativeNumberedWorkspace(getOwner(), delta < 0 ? -1 : 1))
+             getOwner()->changeWorkspace(next);
+     }
+diff --git a/src/Overview.hpp b/src/Overview.hpp
+index 1d8b973..c6a4259 100644
+--- a/src/Overview.hpp
++++ b/src/Overview.hpp
+@@ -58,6 +58,9 @@ class CHyprspaceWidget {
+ 
+     PHLANIMVAR<float> workspaceScrollOffset;
+ 
++    // touchpad scroll not yet turned into a desktop switch
++    double scrollAccum = 0.;
++
+ public:
+ 
+     // for slide-in animation and swiping
+@@ -81,7 +84,7 @@ public:
+     void updateLayout();
+ 
+     bool buttonEvent(bool, Vector2D coords);
+-    bool axisEvent(double, wl_pointer_axis axis, Vector2D coords);
++    bool axisEvent(double, wl_pointer_axis axis, wl_pointer_axis_source source, Vector2D coords);
+ 
+     bool isSwiping();
+ 
+diff --git a/src/main.cpp b/src/main.cpp
+index 0b35005..b9bf876 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -168,7 +168,7 @@ void onMouseAxis(const IPointer::SAxisEvent& event, SCallbackInfo& info) {
+         const auto widget = getWidgetForMonitor(pMonitor);
+         if (widget) {
+             if (widget->isActive()) {
+-                info.cancelled = !widget->axisEvent(event.delta, event.axis, g_pInputManager->getMouseCoordsInternal());
++                info.cancelled = !widget->axisEvent(event.delta, event.axis, event.source, g_pInputManager->getMouseCoordsInternal());
+             }
+         }
+     }

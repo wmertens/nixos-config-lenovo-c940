@@ -63,6 +63,8 @@ let
           ./hyprspace-reveal.patch
           # hooks hyprspace_on_show/_on_hide (home/default.nix); a window clicked to close it takes the maximize
           ./hyprspace-click-maximize.patch
+          # touchpad scrolling over the desktop switches one desktop per stretch, not one per event
+          ./hyprspace-touchpad-scroll.patch
         ];
       };
 in
