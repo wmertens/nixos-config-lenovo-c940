@@ -151,7 +151,10 @@ in
           -- leaves it stuck mid-drag (unsnapped until Escape)
           -- affectStrut off: the panel covers the top of the desktop instead of pushing every desktop's windows down,
           -- which made the thumbnails jump; revealTiles: the opening panel uncovers them instead of sliding them
-          overview = { panelHeight = 180, exitOnSwitch = true, disableGestures = true, autoDrag = 0, affectStrut = 0, revealTiles = 1 },
+          -- showEmptyWorkspace off: it fills every number from 1 to the monitor's highest, so a monitor on a later
+          -- block of ten (DP-2: 41-44) got ~40 empty tiles, centred, with its own desktops scrolled off screen.
+          -- An empty tile for a new desktop is still added after the last (showNewWorkspace).
+          overview = { panelHeight = 180, exitOnSwitch = true, disableGestures = true, autoDrag = 0, affectStrut = 0, revealTiles = 1, showEmptyWorkspace = 0 },
         },
         -- a desktop swipe completes past 15% of the screen instead of 50% (touchpad too)
         gestures = { workspace_swipe_cancel_ratio = 0.15 },
