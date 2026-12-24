@@ -311,7 +311,9 @@ rec {
       o.bind("ALT + grave", "Next window of app", cycle(1, true))
       o.bind("ALT + SHIFT + grave", "Previous window of app", cycle(-1, true))
       -- Super+Shift+arrows (keyd z+x+c+v + ijkl): swap with the tile that way; with none there, turn a stacked pair
-      -- side by side (or the reverse) with the window on that side; else move to the monitor that way
+      -- side by side (or the reverse) with the window on that side; else move to the monitor that way; else, sideways,
+      -- to the next desktop, entering from the far monitor. Left of desktop 1 is a new empty one after the last used.
+      local function slot_of(ws) return (ws.id - 1) % o.workspaces.slots + 1 end
       local function swap_or_monitor(d)
         return function()
           local w = hl.get_active_window()
@@ -339,7 +341,27 @@ rec {
             return
           end
           local m = hl.get_monitor(d)
-          if m then hl.dispatch(hl.dsp.window.move({ monitor = m.name })) end
+          if m then return hl.dispatch(hl.dsp.window.move({ monitor = m.name })) end
+          local ws = w.workspace
+          if not sideways or ws.special or ws.id < 1 then return end
+          -- last: the highest desktop holding another window, on any monitor
+          local here, last = slot_of(ws), 0
+          for _, x in ipairs(hl.get_workspaces()) do
+            if not x.special and x.id > 0 and (x.windows or 0) > (x.id == ws.id and 1 or 0) then last = math.max(last, slot_of(x)) end
+          end
+          -- left of the first: a new empty one after the last; right of the last, alone: round to the first
+          local slot = d == "l" and (here == 1 and last + 1 or here - 1) or (here > last and 1 or here + 1)
+          if slot > o.workspaces.slots or slot == here then return end
+          -- entering from the far monitor in the same row (a stacked one is another row)
+          local cur, far = w.monitor, nil
+          local function h(mon) return mon.height / mon.scale end
+          for _, mon in ipairs(hl.get_monitors()) do
+            if not mon.is_mirror and mon.y < cur.y + h(cur) and cur.y < mon.y + h(mon)
+              and (not far or (d == "r") == (mon.x < far.x)) then far = mon end
+          end
+          -- focused first, so a new desktop is made on that monitor
+          hl.dispatch(hl.dsp.focus({ monitor = far.name }))
+          hl.dispatch(hl.dsp.window.move({ workspace = tostring(o.workspaces.workspace_id(far, slot)), window = "address:" .. w.address }))
         end
       end
       for key, d in pairs({ LEFT = "l", RIGHT = "r", UP = "u", DOWN = "d" }) do
@@ -355,7 +377,6 @@ rec {
       -- gives each monitor its own 1-10, default/hypr/monitor-workspaces.lua). On the event rather than the keys, so
       -- Super+N, Page Up/Down, swipes, the overview and the bar all link. Only the focused monitor reports a change;
       -- the others following it don't. The pointer stays put.
-      local function slot_of(ws) return (ws.id - 1) % o.workspaces.slots + 1 end
       local linking = false
       hl.on("workspace.active", function(ws)
         local here = hl.get_active_monitor()
@@ -475,7 +496,7 @@ rec {
       function wout_zoom.on(w)
         if not w.monitor or wout_zoom.is(w) or w.class == PH then return end
         if w.floating then
-          retag(w, "+zoomwas-" .. table.concat({ w.at.x, w.at.y, w.size.x, w.size.y }, "_"))
+          retag(w, "+zoomwas-" .. table.concat({ w.at.x - w.monitor.x, w.at.y - w.monitor.y, w.size.x, w.size.y }, "_"))
           return fill(w)
         end
         pending = w.address -- zoomed once its placeholder has opened next to it
@@ -498,16 +519,28 @@ rec {
           local x, y, ww, hh = g:match("^(-?%d+)_(-?%d+)_(%d+)_(%d+)$")
           if x then
             hl.dispatch(hl.dsp.window.resize({ window = t, x = tonumber(ww), y = tonumber(hh) }))
-            hl.dispatch(hl.dsp.window.move({ window = t, x = tonumber(x), y = tonumber(y) }))
+            local m = w.monitor or { x = 0, y = 0 }
+            hl.dispatch(hl.dsp.window.move({ window = t, x = m.x + tonumber(x), y = m.y + tonumber(y) }))
           end
           return
         end
         ph = ph and hl.get_window(addr(ph))
-        if ph then hl.dispatch(hl.dsp.focus({ window = addr(ph.address) })) end -- the window tiles in beside it
+        -- the window tiles in beside it, unless it has moved to another desktop
+        local beside = ph and ph.workspace and w.workspace and ph.workspace.id == w.workspace.id
+        if beside then hl.dispatch(hl.dsp.focus({ window = addr(ph.address) })) end
         hl.dispatch(hl.dsp.window.float({ action = "off", window = t }))
         if ph then hl.dispatch(hl.dsp.window.close({ window = addr(ph.address) })) end
-        hl.dispatch(hl.dsp.focus({ window = t }))
+        if beside then hl.dispatch(hl.dsp.focus({ window = t })) end
       end
+      -- a zoomed window moved to another desktop or monitor arrives un-zoomed (after the move, which emits this midway)
+      hl.on("window.move_to_workspace", function(w)
+        if not wout_zoom.is(w) then return end
+        local a = w.address
+        hl.timer(function()
+          local now = hl.get_window(addr(a))
+          if now and wout_zoom.is(now) then wout_zoom.off(now) end
+        end, { type = "oneshot", timeout = 1 })
+      end)
       hl.on("window.active", function(w)
         if not w or w.floating or not w.workspace then return end
         for _, other in ipairs(hl.get_workspace_windows(tostring(w.workspace.id))) do
