@@ -8,8 +8,15 @@ shift
 w=$(hyprctl clients -j | jq -r --arg p "$p" '
   [.[] | select(.class | test($p; "i"))]
   | if any(.[]; .focusHistoryID == 0) then max_by(.focusHistoryID) else min_by(.focusHistoryID) end
-  | .address // empty')
+  | "\(.address // "") \(.workspace.name // "")"')
+read -r w ws <<<"$w"
 if [ -n "$w" ]; then
+  # minimized (special:minimized): focusing it would only pop that workspace open over this one, so it comes here first
+  if [[ $ws == special:* ]]; then
+    cur=$(hyprctl activeworkspace -j | jq -r .id)
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"$cur\", window = \"address:$w\" })" >/dev/null 2>&1 ||
+      hyprctl dispatch movetoworkspace "$cur,address:$w" >/dev/null
+  fi
   # Lua dispatcher (Hyprland with lua config), legacy one as fallback
   hyprctl dispatch "hl.dsp.focus({ window = \"address:$w\" })" >/dev/null 2>&1 ||
     hyprctl dispatch focuswindow "address:$w" >/dev/null

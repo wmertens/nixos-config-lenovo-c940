@@ -143,6 +143,13 @@ in
       hl.plugin.load("${hyprgrass}/lib/libhyprgrass.so")
       hl.plugin.load("${hyprspace}/lib/libhyprspace.so")
       hl.plugin.load("${hypr-genie}/lib/libhypr-genie.so")
+      -- the current desktop's thumbnail gets a border in the theme's accent (Hyprspace's default: 1px of 25% white)
+      local accent = "88c0d0"
+      local f = io.open(os.getenv("HOME") .. "/.local/state/omarchy/current/theme/colors.toml")
+      if f then
+        accent = f:read("*a"):match("\naccent%s*=%s*[\"']#?(%x%x%x%x%x%x)") or accent
+        f:close()
+      end
       hl.config({
         plugin = {
           hyprgrass = { sensitivity = 4.0, claim_fingers = 3 },
@@ -153,7 +160,8 @@ in
           -- leaves it stuck mid-drag (unsnapped until Escape)
           -- affectStrut off: the panel covers the top of the desktop instead of pushing every desktop's windows down,
           -- which made the thumbnails jump; revealTiles: the opening panel uncovers them instead of sliding them
-          overview = { panelHeight = 180, exitOnSwitch = true, disableGestures = true, autoDrag = 0, affectStrut = 0, revealTiles = 1 },
+          overview = { panelHeight = 180, exitOnSwitch = true, disableGestures = true, autoDrag = 0, affectStrut = 0, revealTiles = 1,
+            workspaceBorderSize = 3, workspaceActiveBorder = "rgba(" .. accent .. "ff)" },
         },
         -- a desktop swipe completes past 15% of the screen instead of 50% (touchpad too)
         gestures = { workspace_swipe_cancel_ratio = 0.15 },
