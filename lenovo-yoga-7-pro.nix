@@ -75,6 +75,15 @@ in {
     };
   };
 
+  # Every output (eDP, HDMI, USB-C DP) is on the AMD iGPU; the dGPU has none. Hyprland opens every card by
+  # default, which holds the dGPU open: it can't runtime-suspend, and a GSP hang (Xid 119/154, then every
+  # suspend refused with RESET_REQUIRED) can't be cleared by a reset without ending the session.
+  # Card numbers move between boots and AQ_DRM_DEVICES splits on ':', so the by-path names can't be used.
+  services.udev.extraRules = ''
+    SUBSYSTEM=="drm", KERNEL=="card*", ENV{ID_PATH}=="pci-0000:64:00.0", SYMLINK+="dri/amd-igpu"
+  '';
+  environment.sessionVariables.AQ_DRM_DEVICES = "/dev/dri/amd-igpu";
+
   hardware.nvidia = {
     open = true;
     #package = config.boot.kernelPackages.nvidiaPackages.beta;
