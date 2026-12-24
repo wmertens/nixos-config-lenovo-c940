@@ -183,6 +183,7 @@ in
       })
       -- 3-finger swipes up/down move through three levels:
       -- Omarchy's menu (up), the desktop, overview of all desktops (down; tap a desktop to go there).
+      -- on every monitor at once ("all"); one closing by itself closes the rest (hyprspace_on_hide, home/default.nix)
       local function overview_open() return hl.plugin.overview.is_open() end
       local function menu_open()
         local p = io.popen(os.getenv("OMARCHY_PATH") .. "/bin/omarchy-shell shell openPanels 2>/dev/null")
@@ -192,10 +193,10 @@ in
       end
       local function toggle_menu() hl.dispatch(hl.dsp.global("omarchy:menu.root")) end
       local function down()
-        if menu_open() then toggle_menu() elseif not overview_open() then hl.plugin.overview.open() end
+        if menu_open() then toggle_menu() elseif not overview_open() then hl.plugin.overview.open("all") end
       end
       local function up()
-        if overview_open() then hl.plugin.overview.close() elseif not menu_open() then toggle_menu() end
+        if overview_open() then hl.plugin.overview.close("all") elseif not menu_open() then toggle_menu() end
       end
       -- a mostly sideways swipe that Hyprland took as vertical does nothing
       hl.gesture({ fingers = 3, direction = "vertical", action = swipe(function(d)
@@ -240,7 +241,7 @@ in
         hl.plugin.hyprgrass.bind({ pattern = { kind = "pinch", fingers = fingers, direction = "pinchout" }, action = shrink })
       end
       -- Hyper+O (keyd asdf+P) toggles it
-      hl.bind("SUPER + CTRL + ALT + SHIFT + O", function() hl.plugin.overview.toggle() end, { description = "Desktop overview" })
+      hl.bind("SUPER + CTRL + ALT + SHIFT + O", function() hl.plugin.overview.toggle("all") end, { description = "Desktop overview" })
     '';
   };
 }

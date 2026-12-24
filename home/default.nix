@@ -590,6 +590,7 @@ rec {
         wout_zoom.release_cursor()
       end
       function hyprspace_on_hide(clicked)
+        hl.plugin.overview.close("all") -- it's open on every monitor; a click or desktop switch closes only one
         wout_zoom.hold_cursor()
         if clicked then
           hl.dispatch(hl.dsp.focus({ window = addr(clicked) }))
