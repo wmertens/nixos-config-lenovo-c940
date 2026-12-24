@@ -1,0 +1,16 @@
+diff --git a/src/Render.cpp b/src/Render.cpp
+index b3cb4d9..c2de313 100644
+--- a/src/Render.cpp
++++ b/src/Render.cpp
+@@ -255,6 +255,11 @@ void CHyprspaceWidget::draw(Render::CRenderContext& ctx) {
+             wsIDStart = std::min<int>(numWorkspaces * ownerID + 1, lowestID);
+             wsIDEnd = std::max<int>(numWorkspaces * ownerID + 1, highestID); // always show the initial workspace for current monitor
+         }
++        // a monitor on its own block of ten (Omarchy's monitor-workspaces.lua): the empty ones from the start of its
++        // block, not from 1, which filled the panel with other monitors' numbers and scrolled its own off screen
++        // ponytail: blocks of ten hardcoded, a config option if another block size turns up
++        else if (lowestID != INT_MAX)
++            wsIDStart = lowestID - (lowestID - 1) % 10;
+ 
+         for (int i = wsIDStart; i <= wsIDEnd; i++) {
+             if (findNumberedWorkspace(static_cast<Workspace::WorkspaceIDContainer>(i)) == nullptr)

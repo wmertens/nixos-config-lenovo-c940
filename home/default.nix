@@ -566,27 +566,37 @@ rec {
         if not w then return end
         if wout_zoom.is(w) then wout_zoom.off(w) else wout_zoom.on(w) end
       end)
-      -- While the overview is open the desktop shows its plain layout: Hyprspace puts back maximized and fullscreen
-      -- windows itself, these un-zoom a zoomed one (hyprspace-click-maximize.patch). Closing it by clicking a window
-      -- focuses that one and hands it the zoom (Hyprspace: the maximize). The zoom of a desktop left through the
-      -- overview waits until it's on screen again, as zooming focuses the window.
-      local overview_zoom = nil
+      -- While the overview is open every monitor's desktop shows its plain layout: Hyprspace puts back maximized and
+      -- fullscreen windows itself, these un-zoom zoomed ones (hyprspace-click-maximize.patch). Closing it by clicking a
+      -- window focuses that one and hands it the zoom of its desktop (Hyprspace: the maximize). A zoom waits until its
+      -- desktop is the focused one again, as zooming focuses the window: on another monitor, until you go there.
+      local overview_zoom = {} -- address -> true
       local function rezoom()
-        local w, ws = overview_zoom and hl.get_window(addr(overview_zoom)), hl.get_active_workspace()
-        if w and ws and w.workspace and w.workspace.id == ws.id then
-          overview_zoom = nil
-          wout_zoom.on(w)
+        local ws = hl.get_active_workspace()
+        for a in pairs(overview_zoom) do
+          local w = hl.get_window(addr(a))
+          if not w then overview_zoom[a] = nil
+          elseif ws and w.workspace and w.workspace.id == ws.id then
+            overview_zoom[a] = nil
+            wout_zoom.on(w)
+          end
         end
       end
       function hyprspace_on_show()
+        local focused = hl.get_active_window()
         wout_zoom.hold_cursor()
-        local ws = hl.get_active_workspace()
-        for _, w in ipairs(ws and hl.get_workspace_windows(tostring(ws.id)) or {}) do
-          if wout_zoom.is(w) then
-            overview_zoom = w.address
-            wout_zoom.off(w)
+        for _, m in ipairs(hl.get_monitors()) do
+          local ws = m.active_workspace
+          for _, w in ipairs(ws and hl.get_workspace_windows(tostring(ws.id)) or {}) do
+            if wout_zoom.is(w) then
+              overview_zoom[w.address] = true
+              wout_zoom.off(w)
+            end
           end
         end
+        -- un-zooming a tiled window focuses it, which on another monitor moves the focus there
+        local now = hl.get_active_window()
+        if focused and now and now.address ~= focused.address then hl.dispatch(hl.dsp.focus({ window = addr(focused.address) })) end
         wout_zoom.release_cursor()
       end
       function hyprspace_on_hide(clicked)
@@ -594,12 +604,20 @@ rec {
         wout_zoom.hold_cursor()
         if clicked then
           hl.dispatch(hl.dsp.focus({ window = addr(clicked) }))
-          if overview_zoom then overview_zoom = clicked end
+          local c = hl.get_window(addr(clicked))
+          for a in pairs(overview_zoom) do
+            local w = hl.get_window(addr(a))
+            if c and w and w.workspace and c.workspace and w.workspace.id == c.workspace.id then
+              overview_zoom[a] = nil
+              overview_zoom[clicked] = true
+            end
+          end
         end
         rezoom()
         if not pending then wout_zoom.release_cursor() end -- else fill() does, once the placeholder is there
       end
       hl.on("workspace.active", rezoom)
+      hl.on("monitor.focused", rezoom)
       o.bind("SUPER + CTRL + ALT + M", "Minimize (to scratchpad, Super+S shows it)", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
 
       -- Screen magnifier, with omarchy's Super+Ctrl+Z (in) and Super+Ctrl+Alt+Z (reset). Not plain Ctrl: apps zoom with that.
