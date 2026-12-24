@@ -572,6 +572,8 @@ rec {
       -- desktop is the focused one again, as zooming focuses the window: on another monitor, until you go there.
       local overview_zoom = {} -- address -> true
       local function rezoom()
+        -- not while it's open: un-zooming on another monitor focuses it there, which would zoom it straight back
+        if hl.plugin.overview.is_open() then return end
         local ws = hl.get_active_workspace()
         for a in pairs(overview_zoom) do
           local w = hl.get_window(addr(a))
