@@ -378,10 +378,12 @@ rec {
       -- gives each monitor its own 1-10, default/hypr/monitor-workspaces.lua). On the event rather than the keys, so
       -- Super+N, Page Up/Down, swipes, the overview and the bar all link. Only the focused monitor reports a change;
       -- the others following it don't. The pointer stays put.
+      -- Deferred a tick: plugging in a monitor fires this from inside Hyprland's hotplug, where focusing a
+      -- monitor segfaults it (0.57, 2026-12-24). By then the event's desktop must still be the focused one.
       local linking = false
-      hl.on("workspace.active", function(ws)
-        local here = hl.get_active_monitor()
-        if linking or not ws or ws.special or ws.id < 1 or not ws.monitor or not here or ws.monitor.name ~= here.name then return end
+      local function link(id)
+        local ws, here = hl.get_active_workspace(), hl.get_active_monitor()
+        if linking or not ws or ws.id ~= id or not here then return end
         local slot, pos, moved = slot_of(ws), hl.get_cursor_pos(), false
         linking = true
         for _, m in ipairs(hl.get_monitors()) do
@@ -397,6 +399,12 @@ rec {
           if pos then hl.timer(function() hl.dispatch(hl.dsp.cursor.move({ x = pos.x, y = pos.y })) end, { type = "oneshot", timeout = 1 }) end
         end
         linking = false
+      end
+      hl.on("workspace.active", function(ws)
+        local here = hl.get_active_monitor()
+        if linking or not ws or ws.special or ws.id < 1 or not ws.monitor or not here or ws.monitor.name ~= here.name then return end
+        local id = ws.id
+        hl.timer(function() link(id) end, { type = "oneshot", timeout = 1 })
       end)
       -- A desktop dragged onto another in the overview (hyprspace-drag-reorder.patch) takes its place on every
       -- monitor, and the ones in between shift over. Renumbered rather than refilled, so windows keep their layout.
