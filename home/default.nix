@@ -364,6 +364,7 @@ rec {
           hl.dispatch(hl.dsp.window.move({ workspace = tostring(o.workspaces.workspace_id(far, slot)), window = "address:" .. w.address }))
         end
       end
+      wout_move = swap_or_monitor -- global: the 4-finger swipe (touch.lua) does the same
       for key, d in pairs({ LEFT = "l", RIGHT = "r", UP = "u", DOWN = "d" }) do
         hl.unbind("SUPER + SHIFT + " .. key)
         o.bind("SUPER + SHIFT + " .. key, "Move window " .. d .. ": swap, turn the split, or to the monitor there", swap_or_monitor(d))
@@ -625,18 +626,15 @@ rec {
     hl.env("XCURSOR_SIZE", "32")
     hl.env("HYPRCURSOR_SIZE", "32")
 
-    -- 3-finger swipe: next window (content follows the fingers, like the scrolling layout); 4-finger: workspaces
-    local function focus(d) return function() hl.dispatch(hl.dsp.focus({ direction = d })) end end
     -- Omarchy 4.6 (nixarchy) binds these swipes too, and Hyprland keeps the first one registered
+    -- (omarchy_default_gestures = false would drop them all, but it goes in hyprland.lua, which isn't managed here)
     for _, g in ipairs({ { 3, "left" }, { 3, "right" }, { 3, "up" }, { 3, "down" }, { 4, "left" }, { 4, "right" }, { 4, "down" } }) do
       hl.gesture({ fingers = g[1], direction = g[2], action = "unset" })
     end
-    hl.gesture({ fingers = 3, direction = "left", action = focus("r") })
-    hl.gesture({ fingers = 3, direction = "right", action = focus("l") })
-    hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
-    -- 4-finger up/down: window size levels (touch.lua)
-    -- 3-finger up/down: Omarchy's menu and the overview (touch.lua), instead of Omarchy's AI console and menu
-    -- touchscreen gestures (nixarchy.nix), in the boot entries that have them
+    -- 3-finger swipe left/right: desktops, following the fingers (as on the touchscreen)
+    hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+    -- touch.lua, in the boot entries that have it: 3-finger up/down to Omarchy's menu and the overview (instead of
+    -- Omarchy's AI console and menu), 4-finger swipes move the window, 3+ finger pinches resize it; and the touchscreen
     pcall(require, "hypr.touch")
   '';
 

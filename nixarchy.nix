@@ -22,8 +22,10 @@ let
     }).overrideAttrs
       (o: {
         # claim_fingers: stop 3-finger swipes from selecting text in the window under them (proposed upstream)
-        # super-pinch: a touchpad pinch with Super held (the magnifier, home/default.nix) no longer reaches the window
+        # super-pinch: a touchpad pinch with Super held (the magnifier, home/default.nix) or with 3+ fingers (window
+        # sizes, touch.lua) no longer reaches the window
         # unload: replacing the plugin in a running Hyprland (a rebuild + switch) no longer aborts it
+        # pinch-vs-swipe: a touchscreen swipe whose fingers drift together stayed a pinch too, and the pinch won
         # border-offset: long-press resize on a border hit-tested a screen-local point against global window
         # positions, so it never hit on a monitor not at 0,0 (eDP-1 sits below DP-2)
         patches = (o.patches or [ ]) ++ [
@@ -31,6 +33,7 @@ let
           ./hyprgrass-unload.patch
           ./hyprgrass-super-pinch.patch
           ./hyprgrass-border-offset.patch
+          ./hyprgrass-pinch-vs-swipe.patch
         ];
       });
   # macOS genie minimize/restore, drawn by the compositor (no resizing, no screen capture). The dock (wmertens.dock)
@@ -153,12 +156,29 @@ in
         -- a desktop swipe completes past 15% of the screen instead of 50% (touchpad too)
         gestures = { workspace_swipe_cancel_ratio = 0.15 },
       })
-      -- touchscreen: 3-finger swipe between desktops (4 fingers set off too many stray touches)
+      -- 3 fingers move you around, 4 fingers carry the window, a pinch of 3 or more resizes it.
+      -- Touchpad swipes act once, at the end, by their main direction, and only past min_swipe: Hyprland picks a
+      -- swipe's direction after 5 units, so a wobble would fire it. (hyprgrass's touchscreen swipes have a threshold.)
+      -- ponytail: libinput's accelerated units, the scale of gestures.workspace_swipe_distance (300 = a whole desktop)
+      local min_swipe = 100
+      local function swipe(act)
+        local x, y = 0, 0
+        return {
+          start = function() x, y = 0, 0 end,
+          update = function(e) x, y = x + e.delta.x, y + e.delta.y end,
+          finish = function(e)
+            if e.cancelled or math.max(math.abs(x), math.abs(y)) < min_swipe then return end
+            if math.abs(x) > math.abs(y) then act(x < 0 and "l" or "r") else act(y < 0 and "u" or "d") end
+          end,
+        }
+      end
+
+      -- 3-finger swipe left/right: desktops, following the fingers (touchpad: input.lua)
       hl.plugin.hyprgrass.gesture({
         pattern = { kind = "swipe", fingers = 3, direction = "horizontal" },
         action = "workspace",
       })
-      -- 3-finger swipes up/down, touchpad and touchscreen, move through three levels:
+      -- 3-finger swipes up/down move through three levels:
       -- Omarchy's menu (up), the desktop, overview of all desktops (down; tap a desktop to go there).
       local function overview_open() return hl.plugin.overview.is_open() end
       local function menu_open()
@@ -174,14 +194,22 @@ in
       local function up()
         if overview_open() then hl.plugin.overview.close() elseif not menu_open() then toggle_menu() end
       end
-      hl.gesture({ fingers = 3, direction = "up", action = up })
-      hl.gesture({ fingers = 3, direction = "down", action = down })
+      -- a mostly sideways swipe that Hyprland took as vertical does nothing
+      hl.gesture({ fingers = 3, direction = "vertical", action = swipe(function(d)
+        if d == "u" then up() elseif d == "d" then down() end
+      end) })
       hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 3, direction = "up" }, action = up })
       hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 3, direction = "down" }, action = down })
 
-      -- 4 fingers, touchpad and touchscreen: window size levels, minimized (dock) < normal < zoomed < fullscreen
-      -- (zoom: wout_zoom in bindings.lua; fullscreen toggles, so leaving it lands back on zoomed;
-      -- a window maximized some other way, e.g. a titlebar double-click, steps through maximized as before)
+      -- 4-finger swipe, touchpad only (4 fingers on the touchscreen set off stray touches): the window goes that way,
+      -- as Super+Shift+arrows (wout_move, bindings.lua): swap, turn the split, to the monitor, to the next desktop
+      hl.gesture({ fingers = 4, direction = "swipe", action = swipe(function(d) wout_move(d)() end) })
+
+      -- Pinch with 3 or more fingers, touchpad and touchscreen: window size levels, one step per pinch,
+      -- minimized (dock) < normal < zoomed < fullscreen. Spread grows, pinched shrinks; Hyprland and hyprgrass both
+      -- call spreading "pinchin". (zoom: wout_zoom in bindings.lua; fullscreen toggles, so leaving it lands back on
+      -- zoomed; a window maximized some other way, e.g. a titlebar double-click, steps through maximized as before)
+      -- The hyprgrass super-pinch patch keeps these pinches from also reaching the window.
       local function fs(mode) hl.dispatch(hl.dsp.window.fullscreen({ mode = mode })) end
       local function grow()
         -- on an empty desktop: undock the last minimized window (wmertens.dock). Checked by window
@@ -202,10 +230,12 @@ in
         elseif wout_zoom.is(w) then fs("fullscreen")
         else fs("maximized") end
       end
-      hl.gesture({ fingers = 4, direction = "up", action = grow })
-      hl.gesture({ fingers = 4, direction = "down", action = shrink })
-      hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 4, direction = "up" }, action = grow })
-      hl.plugin.hyprgrass.bind({ pattern = { kind = "swipe", fingers = 4, direction = "down" }, action = shrink })
+      for fingers = 3, 5 do
+        hl.gesture({ fingers = fingers, direction = "pinchin", action = grow })
+        hl.gesture({ fingers = fingers, direction = "pinchout", action = shrink })
+        hl.plugin.hyprgrass.bind({ pattern = { kind = "pinch", fingers = fingers, direction = "pinchin" }, action = grow })
+        hl.plugin.hyprgrass.bind({ pattern = { kind = "pinch", fingers = fingers, direction = "pinchout" }, action = shrink })
+      end
       -- Hyper+O (keyd asdf+P) toggles it
       hl.bind("SUPER + CTRL + ALT + SHIFT + O", function() hl.plugin.overview.toggle() end, { description = "Desktop overview" })
     '';

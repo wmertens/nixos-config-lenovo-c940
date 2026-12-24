@@ -1,0 +1,151 @@
+diff --git a/src/gestures/Actions.cpp b/src/gestures/Actions.cpp
+index c36f4d5..0887f42 100644
+--- a/src/gestures/Actions.cpp
++++ b/src/gestures/Actions.cpp
+@@ -200,6 +200,8 @@ PinchAction::update_state(const wf::touch::gesture_state_t& state, const wf::tou
+     return wf::touch::ACTION_STATUS_RUNNING;
+ }
+ 
++// Fingers that travel together are swiping, whatever their spread does: once the centre has moved as far as a
++// swipe needs to complete, this is no longer a pinch.
+ bool PinchAction::exceeds_tolerance(const wf::touch::gesture_state_t& state) {
+-    return glm::length(state.get_center().delta()) > this->move_tolerance;
++    return glm::length(state.get_center().delta()) > SWIPE_THRESHOLD / *this->sensitivity;
+ };
+diff --git a/src/gestures/Actions.hpp b/src/gestures/Actions.hpp
+index ab59dc6..9fae220 100644
+--- a/src/gestures/Actions.hpp
++++ b/src/gestures/Actions.hpp
+@@ -146,5 +146,4 @@ class PinchAction : public wf::touch::gesture_action_t {
+     const float base_threshold;
+     const float* sensitivity;
+     std::optional<float> initial_span = std::nullopt;
+-    uint32_t move_tolerance           = 1e9;
+ };
+diff --git a/src/gestures/Gestures.cpp b/src/gestures/Gestures.cpp
+index ffb314a..07ebe17 100644
+--- a/src/gestures/Gestures.cpp
++++ b/src/gestures/Gestures.cpp
+@@ -40,6 +40,13 @@ FindGestureResult IGestureManager::reserveCompletedGesture(const CompletedGestur
+         return FindGestureResult::NONE;
+     }
+ 
++    // The fingers' spread changes on any swipe, so a pinch can complete during one. A swipe that completed
++    // stands: the pinch must not take its place. (A swipe still replaces a pinch.)
++    if (gev.type == GestureType::PINCH && this->promisedCompletedGesture
++        && this->promisedCompletedGesture->type != GestureType::PINCH) {
++        return FindGestureResult::NONE;
++    }
++
+     auto result = this->findCompletedGesture(gev);
+     if (result != FindGestureResult::NONE) {
+         this->promisedCompletedGesture = gev;
+diff --git a/src/gestures/test/MockGestureManager.cpp b/src/gestures/test/MockGestureManager.cpp
+index 014ffe6..7004238 100644
+--- a/src/gestures/test/MockGestureManager.cpp
++++ b/src/gestures/test/MockGestureManager.cpp
+@@ -13,8 +13,10 @@ FindGestureResult CMockGestureManager::findCompletedGesture(const CompletedGestu
+ 
+ FindGestureResult CMockGestureManager::handleCompletedGesture(const CompletedGestureEvent& gev) {
+     std::cout << "gesture triggered: " << gev.to_string() << "\n";
+-    if (this->completedEventsResult != FindGestureResult::NONE)
+-        this->triggered = true;
++    if (this->completedEventsResult != FindGestureResult::NONE) {
++        this->triggered     = true;
++        this->triggeredType = gev.type;
++    }
+     return this->completedEventsResult;
+ }
+ 
+diff --git a/src/gestures/test/MockGestureManager.hpp b/src/gestures/test/MockGestureManager.hpp
+index 87ec5d1..e7f5c88 100644
+--- a/src/gestures/test/MockGestureManager.hpp
++++ b/src/gestures/test/MockGestureManager.hpp
+@@ -3,6 +3,7 @@
+ #include "CoutLogger.hpp"
+ #include "wayfire/touch/touch.hpp"
+ #include <memory>
++#include <optional>
+ #include <vector>
+ 
+ constexpr double MONITOR_X      = 0;
+@@ -24,6 +25,7 @@ class CMockGestureManager final : public IGestureManager {
+     bool cancelled        = false;
+     bool dragEnded        = false;
+     bool sentWindowCancel = false;
++    std::optional<GestureType> triggeredType;
+ 
+     struct {
+         double x, y;
+diff --git a/src/gestures/test/test.cpp b/src/gestures/test/test.cpp
+index 571f29c..9f984db 100644
+--- a/src/gestures/test/test.cpp
++++ b/src/gestures/test/test.cpp
+@@ -821,3 +821,67 @@ TEST_CASE("Pinch: non-consuming gesture does not send cancel to windows") {
+     };
+     ProcessEvents(gm, {.type = ExpectResultType::COMPLETED_NON_CONSUMING}, events);
+ }
++
++// Swipe and pinch both watch these touches, so one of them is cancelled along the way: feed the events without
++// ProcessEvents' one-gesture checks and look at which gesture fired.
++static void feed(CMockGestureManager& gm, const std::vector<Ev>& events) {
++    for (const auto& ev : events) {
++        if (ev.type == wf::touch::EVENT_TYPE_TOUCH_DOWN)
++            gm.onTouchDown(ev);
++        else if (ev.type == wf::touch::EVENT_TYPE_TOUCH_UP)
++            gm.onTouchUp(ev);
++        else
++            gm.onTouchMove(ev);
++    }
++}
++
++static void addSwipeAndPinch(CMockGestureManager& gm) {
++    gm.addMultiFingerGesture(SWIPE_THRESHOLD, SWIPE_INCORRECT_DRAG_TOLERANCE, &SENSITIVITY, &LONG_PRESS_DELAY);
++    gm.addPinchGesture(TEST_PINCH_THRESHOLD, &SENSITIVITY, &LONG_PRESS_DELAY);
++}
++
++TEST_CASE("Pinch: a swipe whose fingers drift together stays a swipe") {
++    log_start_of_test();
++    auto gm = CMockGestureManager::newCompletedGestureOnlyHandler();
++    addSwipeAndPinch(gm);
++    double x[] = {400, 500, 600}, y = 600;
++    std::vector<Ev> events;
++    for (int f = 0; f < 3; f++)
++        events.push_back(Ev{wf::touch::EVENT_TYPE_TOUCH_DOWN, 100, f, {x[f], y}});
++    uint32_t t = 110;
++    auto step = [&](double dx, double dy) {
++        x[0] += dx, x[2] -= dx, y += dy, t += 10;
++        for (int f = 0; f < 3; f++)
++            events.push_back(Ev{wf::touch::EVENT_TYPE_MOTION, t, f, {x[f], y}});
++    };
++    step(0, 0); // the pinch takes its starting span (133)
++    // in small steps, as touchscreens report them: up past the swipe threshold (200 > 150),
++    // then on up with the fingers closing in (span 53: past the pinch threshold of 75)
++    for (int i = 0; i < 10; i++)
++        step(0, -20);
++    for (int i = 0; i < 6; i++)
++        step(10, -10);
++    for (int f = 0; f < 3; f++)
++        events.push_back(Ev{wf::touch::EVENT_TYPE_TOUCH_UP, t + 50, f, {x[f], y}});
++    feed(gm, events);
++    CHECK(gm.triggeredType == GestureType::SWIPE);
++}
++
++TEST_CASE("Pinch: a pinch in place is still a pinch with swipes bound") {
++    log_start_of_test();
++    auto gm = CMockGestureManager::newCompletedGestureOnlyHandler();
++    addSwipeAndPinch(gm);
++    feed(gm, {
++        Ev{wf::touch::EVENT_TYPE_TOUCH_DOWN, 100, 0, {400, 600}},
++        Ev{wf::touch::EVENT_TYPE_TOUCH_DOWN, 100, 1, {500, 600}},
++        Ev{wf::touch::EVENT_TYPE_TOUCH_DOWN, 100, 2, {600, 600}},
++        Ev{wf::touch::EVENT_TYPE_MOTION, 110, 0, {400, 600}},
++        Ev{wf::touch::EVENT_TYPE_MOTION, 150, 0, {460, 600}},
++        Ev{wf::touch::EVENT_TYPE_MOTION, 150, 1, {500, 600}},
++        Ev{wf::touch::EVENT_TYPE_MOTION, 150, 2, {540, 600}},
++        Ev{wf::touch::EVENT_TYPE_TOUCH_UP, 250, 0, {460, 600}},
++        Ev{wf::touch::EVENT_TYPE_TOUCH_UP, 250, 1, {500, 600}},
++        Ev{wf::touch::EVENT_TYPE_TOUCH_UP, 250, 2, {540, 600}},
++    });
++    CHECK(gm.triggeredType == GestureType::PINCH);
++}
