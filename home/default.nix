@@ -361,7 +361,22 @@ rec {
           end
           -- focused first, so a new desktop is made on that monitor
           hl.dispatch(hl.dsp.focus({ monitor = far.name }))
-          hl.dispatch(hl.dsp.window.move({ workspace = tostring(o.workspaces.workspace_id(far, slot)), window = "address:" .. w.address }))
+          local id = tostring(o.workspaces.workspace_id(far, slot))
+          -- it comes in on the side it entered from, rightmost going left: dwindle splits the focused tile, toward
+          -- the preselected side. ponytail: a stacked edge column gives it half of its top tile, not a whole column
+          local edge
+          for _, t in ipairs(hl.get_workspace_windows(id)) do
+            if t.mapped and not t.floating and (not edge
+              or (d == "l" and (t.at.x + t.size.x > edge.at.x + edge.size.x or (t.at.x + t.size.x == edge.at.x + edge.size.x and t.at.y < edge.at.y)))
+              or (d == "r" and (t.at.x < edge.at.x or (t.at.x == edge.at.x and t.at.y < edge.at.y)))) then edge = t end
+          end
+          if edge then
+            hl.dispatch(hl.dsp.focus({ workspace = id }))
+            hl.dispatch(hl.dsp.focus({ window = "address:" .. edge.address }))
+            hl.dispatch(hl.dsp.layout("preselect " .. (d == "l" and "r" or "l")))
+          end
+          hl.dispatch(hl.dsp.window.move({ workspace = id, window = "address:" .. w.address }))
+          if edge then hl.dispatch(hl.dsp.focus({ window = "address:" .. w.address })) end
         end
       end
       wout_move = swap_or_monitor -- global: the 4-finger swipe (touch.lua) does the same
