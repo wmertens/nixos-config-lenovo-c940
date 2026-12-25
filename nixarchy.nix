@@ -138,6 +138,54 @@ in
     imports = [ flakeInputs.nixarchy.homeManagerModules.nixarchy ];
     programs.nixarchy.enable = true;
     programs.nixarchy.package = omarchy;
+
+    # Omarchy's own low-battery warning (10%, a 30s toast) with a sound; its sample hook looks in /usr/share
+    xdg.configFile."omarchy/hooks/battery-low.d/play-warning-sound" = {
+      executable = true;
+      text = ''
+        #!/bin/sh
+        exec ${pkgs.pipewire}/bin/pw-play ${pkgs.sound-theme-freedesktop}/share/sounds/freedesktop/stereo/dialog-warning.oga
+      '';
+    };
+    # After that warning nothing more came until upower's CriticalPowerAction (UPower.conf: hybrid sleep at 2%).
+    # This follows upower's warning level for the whole system: critical (5%) stays on screen with a sound until
+    # plugged in, action (2%) says it sleeps now. Event-driven: gdbus monitor prints each change.
+    systemd.user.services.battery-critical = {
+      Unit.Description = "Critical battery warnings";
+      Install.WantedBy = [ "graphical-session.target" ];
+      Unit.PartOf = [ "graphical-session.target" ];
+      Unit.After = [ "graphical-session.target" ];
+      Service.Restart = "always";
+      Service.RestartSec = 10;
+      # omarchy-notification-send: from the session's PATH, which uwsm puts in the user manager
+      Service.ExecStart = toString (pkgs.writeShellScript "battery-critical" ''
+        dev=/org/freedesktop/UPower/devices/DisplayDevice
+        get() {
+          ${pkgs.glib}/bin/gdbus call --system --dest org.freedesktop.UPower --object-path $dev \
+            --method org.freedesktop.DBus.Properties.Get org.freedesktop.UPower.Device "$1" |
+            ${pkgs.gnused}/bin/sed -E 's/.*[< ]([0-9]+)[.0-9]*>.*/\1/'  # (<uint32 4>,) -> 4, (<20.0>,) -> 20
+        }
+        sound() { ${pkgs.pipewire}/bin/pw-play ${pkgs.sound-theme-freedesktop}/share/sounds/freedesktop/stereo/$1.oga & }
+        # 1 none, 2 discharging (UPS only), 3 low (20%), 4 critical (5%), 5 action (2%)
+        act() {
+          case $1 in
+            4) omarchy-notification-send --sticky -u critical -g 󰂃 "Battery critical" \
+                 "$(get Percentage)% left: plug in now. At 2% the laptop goes to sleep."
+               sound dialog-warning ;;
+            5) omarchy-notification-dismiss "Battery critical"
+               omarchy-notification-send --sticky -u critical -g 󰂎 "Battery empty" "Going to sleep now."
+               sound suspend-error ;;
+            1) omarchy-notification-dismiss "Battery critical"; omarchy-notification-dismiss "Battery empty" ;;
+          esac
+        }
+        re="'WarningLevel': <uint32 ([0-9]+)>"
+        act "$(get WarningLevel)"
+        ${pkgs.glib}/bin/gdbus monitor --system --dest org.freedesktop.UPower --object-path $dev |
+          while read -r line; do
+            [[ $line =~ $re ]] && act "''${BASH_REMATCH[1]}"
+          done
+      '');
+    };
     # loaded from input.lua (home/default.nix)
     xdg.configFile."hypr/touch.lua".text = ''
       hl.plugin.load("${hyprgrass}/lib/libhyprgrass.so")
