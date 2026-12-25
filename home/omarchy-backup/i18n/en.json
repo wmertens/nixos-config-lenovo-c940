@@ -2,6 +2,8 @@
   "tooltip.running": "Backup to home-nixos running since %1\nUploaded %2 GB, read %3 GB\nLast complete backup: %4\nClick: follow its log",
   "tooltip.stale": "No complete backup since %1\nLast run: %2\nClick: follow its log",
   "never": "never",
+  "notify.title": "Backup failed",
+  "notify.body": "The backup to home-nixos ended with %1. Last complete backup: %2. Click for its log.",
   "ago.minutes": { "one": "%1 minute ago", "other": "%1 minutes ago" },
   "ago.hours": { "one": "%1 hour ago", "other": "%1 hours ago" },
   "ago.days": { "one": "%1 day ago", "other": "%1 days ago" }

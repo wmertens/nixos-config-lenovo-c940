@@ -58,7 +58,6 @@
   # Support NTFS
   boot.supportedFilesystems = [ "ntfs" ];
 
-  services.sshguard.enable = true;
   services.fwupd.enable = true;
   services.nginx.virtualHosts.localhost = {
     # Make sure we don't accidentally serve wrong virtualhosts
@@ -136,9 +135,6 @@
   # Open ports in the firewall.
   # networking.firewall.allowedTCPPorts = [ ... ];
   networking.firewall.allowedTCPPorts = [
-    # web
-    80
-    443
     # Sonos
     1400
   ];
@@ -236,7 +232,6 @@
     theme = "omarchy";
     themePackages = [ flakeInputs.nixarchy.packages.${pkgs.stdenv.hostPlatform.system}.omarchy ];
   };
-  hardware.cpu.intel.updateMicrocode = true;
   # /bin and /usr/bin filled on demand, so #!/bin/bash and other FHS paths resolve (adds an initrd tmpfiles rule)
   services.envfs.enable = true;
   # nixarchy's initrd carries every storage/VM driver (for its installer images); it computes the list

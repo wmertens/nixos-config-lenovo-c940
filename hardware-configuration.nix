@@ -8,8 +8,6 @@
 
   boot.kernelParams = [ "boot.shell_on_fail" ];
 
-  powerManagement.cpuFreqGovernor = lib.mkDefault "ondemand";
-  services.thermald.enable = true;
 
   # be able to boot from a bunch of stuff
   boot.initrd.availableKernelModules =

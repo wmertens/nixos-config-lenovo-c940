@@ -37,7 +37,13 @@
   services.openssh = {
     enable = true;
     settings.PermitRootLogin = lib.mkForce "without-password";
+    # keys only
+    settings.PasswordAuthentication = false;
+    settings.KbdInteractiveAuthentication = false;
+    # reachable over Tailscale only (backup.nix), not from whatever network the laptop is on
+    openFirewall = false;
   };
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 22 ];
 
   # SSH: set compression
   programs.ssh.extraConfig = ''

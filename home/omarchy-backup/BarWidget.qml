@@ -7,6 +7,8 @@ import qs.Ui
 // The borg backup (backup.nix, systemd unit borgbackup-job-home): while it runs, a cloud and the GB uploaded so far;
 // when the last complete backup is over two days old (or there is none), a warning cloud. Otherwise hidden.
 // Woken by the unit's journal (every start, stop, and the hourly skips), polled only while a backup runs.
+// A failed run sends a notification, once until the next complete backup (stops for battery or a metered network
+// end the run cleanly, not as failed).
 BarWidget {
   id: root
   moduleName: "wmertens.backup"
@@ -22,6 +24,8 @@ BarWidget {
   property real read: 0
   property real lastSuccess: 0 // unix seconds, 0 = never
   property real now: Date.now() / 1000
+  // the lastSuccess a failure was reported under; ponytail: in memory, so a shell restart may report it once more
+  property real failureReportedFor: -1
   readonly property bool stale: !running && (lastSuccess === 0 || now - lastSuccess > 2 * 86400)
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -52,7 +56,15 @@ BarWidget {
     root.read = num(v.IOReadBytes)
     root.lastSuccess = num(v.LastSuccess)
     root.now = Date.now() / 1000
+    if (v.ActiveState === "failed" && root.failureReportedFor !== root.lastSuccess) {
+      root.failureReportedFor = root.lastSuccess
+      notify.command = ["omarchy-notification-send", "-u", "normal", "-g", "\u{F09E0}",
+        strings.t("notify.title"), strings.t("notify.body").arg(root.lastResult || "?").arg(root.ago(root.lastSuccess)),
+        "--exec", "omarchy-launch-floating-terminal-with-presentation", "journalctl", "-u", "borgbackup-job-home", "-n", "50", "-f"]
+      notify.running = true
+    }
   }
+  Process { id: notify }
 
   Process {
     id: status

@@ -55,8 +55,6 @@ in {
 
   hardware.enableRedistributableFirmware = true;
   hardware.cpu.amd.updateMicrocode = true;
-  # active AMD pstate management
-  services.auto-epp.enable = true;
   # Use PPD instead of TLP as recommended by AMD as claimed by FrameWork
   # https://community.frame.work/t/guide-fw13-ryzen-power-management/42988
   services.power-profiles-daemon.enable = true;

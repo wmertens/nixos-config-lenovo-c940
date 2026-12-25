@@ -64,6 +64,8 @@ in
     # tried every hour, runs when due (ExecCondition below): a day missed on the road is made up at the next good network
     startAt = "hourly";
     postCreate = "touch ${stamp}";
+    # the job runs with ProtectSystem=strict: the stamp's directory has to be writable to it
+    readWritePaths = [ "/var/lib/borgbackup" ];
     # an interrupted run (network switch below, lid, reboot) loses at most this much upload; the next run resumes
     extraCreateArgs = [ "--checkpoint-interval" "600" ];
     inhibitsSleep = true;
