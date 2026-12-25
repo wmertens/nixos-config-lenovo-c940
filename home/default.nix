@@ -549,12 +549,16 @@ rec {
           return
         end
         ph = ph and hl.get_window(addr(ph))
+        -- focus ends up where it was, unless that was the zoomed window or its placeholder: then on the window.
+        -- (A new window opening, or a click on another tile, un-zooms by taking focus; it keeps it.)
+        local cur = hl.get_active_window()
+        local back = cur and cur.address ~= w.address and not (ph and cur.address == ph.address) and addr(cur.address) or t
         -- the window tiles in beside it, unless it has moved to another desktop
         local beside = ph and ph.workspace and w.workspace and ph.workspace.id == w.workspace.id
         if beside then hl.dispatch(hl.dsp.focus({ window = addr(ph.address) })) end
         hl.dispatch(hl.dsp.window.float({ action = "off", window = t }))
         if ph then hl.dispatch(hl.dsp.window.close({ window = addr(ph.address) })) end
-        if beside then hl.dispatch(hl.dsp.focus({ window = t })) end
+        if beside then hl.dispatch(hl.dsp.focus({ window = back })) end
       end
       -- a zoomed window moved to another desktop or monitor arrives un-zoomed (after the move, which emits this midway)
       hl.on("window.move_to_workspace", function(w)
