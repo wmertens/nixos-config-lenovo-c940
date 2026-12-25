@@ -26,6 +26,7 @@
     ./gui.nix
     ./ollama.nix
     ./home-assistant.nix
+    ./backup.nix
   ];
 
   # todo nicer boot screen
