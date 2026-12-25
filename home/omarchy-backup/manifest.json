@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "wmertens.backup",
+  "name": "Backup",
+  "version": "1.0.0",
+  "author": "wmertens",
+  "description": "The borg backup to home-nixos: shown while it runs, and when the last complete one is over two days old",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": { "displayName": "Backup", "description": "The borg backup to home-nixos: shown while it runs, and when the last complete one is over two days old", "category": "System", "allowMultiple": false, "defaultSection": "right" }
+}

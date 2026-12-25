@@ -103,6 +103,9 @@ in
     }
   ];
 
+  # traversable, so the bar widget (home/omarchy-backup) can stat last-success; the key and passphrase stay 0600
+  systemd.tmpfiles.rules = [ "z /var/lib/borgbackup 0711 root root -" ];
+
   # unplugged mid-run: still on battery 5 minutes later stops it (a quick replug, a move to another room, is fine).
   # A second unplug within those 5 minutes finds the check already pending (same unit name) and adds nothing.
   services.udev.extraRules =

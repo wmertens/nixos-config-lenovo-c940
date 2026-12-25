@@ -106,6 +106,9 @@ rec {
   # bar widget: time to the next meeting, and a blinking full-screen alert before online ones
   xdg.configFile."omarchy/plugins/wmertens.next-meeting".source =
     config.lib.file.mkOutOfStoreSymlink "/home/${user}/Projects/wout-config/home/omarchy-next-meeting";
+  # bar widget: the borg backup (backup.nix) while it runs, and a warning when the last one is over two days old
+  xdg.configFile."omarchy/plugins/wmertens.backup".source =
+    config.lib.file.mkOutOfStoreSymlink "/home/${user}/Projects/wout-config/home/omarchy-backup";
 
   # Slack-tab hotkey: the unpacked extension (load ~/.config/slack-tab-extension in each Chrome profile) pings this host
   xdg.configFile."slack-tab-extension".source = ./slack-tab-extension;
