@@ -3,15 +3,14 @@
 # password manager too: without it the repo is unreadable.
 #   list:    sudo borg-job-home list
 #   restore: sudo borg-job-home extract ::<archive> home/wmertens/some/path   (into the current directory)
-# Runs at most once a day, only on an unmetered network; to force a run: sudo rm /var/lib/borgbackup/last-success
+# Runs at most once a day, only on AC power and an unmetered network; to force a run: sudo rm /var/lib/borgbackup/last-success
 { pkgs, ... }:
 let
   # NetworkManager's primary connection: 2/4 = (guessed) not metered. 1/3 = (guessed) metered: phone-tether is
   # metered=yes (laptop.nix), Android Wi-Fi hotspots announce it. 0 = unknown, e.g. offline.
+  metered = "${pkgs.glib}/bin/gdbus call --system --dest org.freedesktop.NetworkManager --object-path /org/freedesktop/NetworkManager --method org.freedesktop.DBus.Properties.Get org.freedesktop.NetworkManager Metered";
   unmetered = pkgs.writeShellScript "unmetered" ''
-    case $(${pkgs.glib}/bin/gdbus call --system --dest org.freedesktop.NetworkManager \
-      --object-path /org/freedesktop/NetworkManager --method org.freedesktop.DBus.Properties.Get \
-      org.freedesktop.NetworkManager Metered 2>/dev/null) in
+    case $(${metered} 2>/dev/null) in
       *"uint32 2>"* | *"uint32 4>"*) exit 0 ;;
       *) exit 1 ;;
     esac
@@ -37,6 +36,7 @@ in
       "/home/wmertens/.local/share/Steam"
       "sh:/home/wmertens/.config/**/*Cache"
       "/home/wmertens/Downloads"
+      "/home/wmertens/Projects/StratoSync/data"
       "/home/wmertens/bup-mac-*"
       "sh:**/node_modules"
       "sh:**/.direnv"
@@ -78,6 +78,8 @@ in
   systemd.services.borgbackup-job-home = {
     # a rebuild must not kill a running backup (the first one takes a day)
     restartIfChanged = false;
+    # not on battery (skipped, not failed); still unplugged after 5 minutes stops a running one (udev rule below)
+    unitConfig.ConditionACPower = true;
     # exit 1 = skipped, not failed: an archive from the last 20 hours exists, or the network is metered
     serviceConfig.ExecCondition = pkgs.writeShellScript "borg-home-due" ''
       [ -n "$(find ${stamp} -mmin -1200 2>/dev/null)" ] && exit 1
@@ -86,6 +88,7 @@ in
   };
 
   # the network turned metered mid-run (left home on the phone tether): stop, the next good network resumes it.
+  # Only a metered network stops it: no network (suspend, a Wi-Fi drop) leaves it be, borg fails on its own if it lasts.
   # ponytail: sleeps 3s so NM has picked the new primary connection; a wrong guess only pauses the backup
   networking.networkmanager.dispatcherScripts = [
     {
@@ -93,10 +96,24 @@ in
       source = pkgs.writeShellScript "borg-stop-on-metered" ''
         case "$2" in pre-* | hostname) exit 0 ;; esac
         sleep 3
-        ${unmetered} || ${pkgs.systemd}/bin/systemctl stop --no-block borgbackup-job-home
+        case $(${metered} 2>/dev/null) in
+          *"uint32 1>"* | *"uint32 3>"*) ${pkgs.systemd}/bin/systemctl stop --no-block borgbackup-job-home ;;
+        esac
       '';
     }
   ];
+
+  # unplugged mid-run: still on battery 5 minutes later stops it (a quick replug, a move to another room, is fine).
+  # A second unplug within those 5 minutes finds the check already pending (same unit name) and adds nothing.
+  services.udev.extraRules =
+    let
+      stopIfOnBattery = pkgs.writeShellScript "borg-stop-on-battery" ''
+        ${pkgs.systemd}/bin/systemd-ac-power || ${pkgs.systemd}/bin/systemctl stop --no-block borgbackup-job-home.service
+      '';
+    in
+    ''
+      SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="0", RUN+="${pkgs.systemd}/bin/systemd-run --no-block --collect --unit=borg-stop-on-battery --on-active=5min ${stopIfOnBattery}"
+    '';
 
   programs.ssh.knownHosts.home-nixos = {
     hostNames = [
