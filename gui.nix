@@ -15,8 +15,6 @@
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
 
   environment.systemPackages = with pkgs; [
-    gnome-tweaks
-    dconf-editor
     # appimage-run
     # Wayland
     wl-clipboard
@@ -27,9 +25,6 @@
     # Media controls
     playerctl
   ];
-
-  # Extra boot entry with the Omarchy (Hyprland) desktop instead of GNOME
-  specialisation.nixarchy.configuration = ./nixarchy.nix;
 
   programs.steam.enable = true;
 
@@ -58,18 +53,8 @@
   services.libinput.enable = true;
   # Enable synthetic input
   hardware.uinput.enable = true;
-  # GNOME enables ibus by default; keep it off the GTK/Qt IM module path so
-  # apps use Wayland text-input (needed for the typer@wout emoji picker)
-  i18n.inputMethod.ibus.waylandFrontend = true;
-
+  # the login screen for Omarchy (nixarchy.nix): Omarchy 4.6's SDDM theme took no input here
   services.displayManager.gdm.enable = true;
-  services.desktopManager.gnome.enable = true;
-  services.gnome.gnome-browser-connector.enable = true;
-
-  xdg.portal = {
-    enable = true;
-    extraPortals = [ pkgs.xdg-desktop-portal-gnome ];
-  };
 
   #services.flatpak.enable = true;
 }

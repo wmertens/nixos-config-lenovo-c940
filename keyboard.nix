@@ -1,12 +1,12 @@
 # TODO add keyd group + palm rejection in nixpkgs; add support in stage1
 { config, ... }:
 let
-  # app layer "," taps Super for GNOME's overview; on Hyprland (nixarchy) it opens Omarchy's Super+Space menu
-  launch = if config.programs.hyprland.enable then "M-space" else "macro(leftmeta)";
-  # app layer "p": desktop overview, GNOME's or Hyprspace's (Hyper+O, bound in nixarchy.nix)
-  overview = if config.programs.hyprland.enable then "M-A-C-S-o" else "macro(leftmeta)";
-  # macro+S: Chrome new window; Hyper+S in hypr bindings.lua, on GNOME raise Chrome (Hyper+C), wait, Ctrl+N. Not perfect.
-  newtab = if config.programs.hyprland.enable then "M-A-C-S-s" else "macro(M-A-C-S-c 100ms C-n)";
+  # app layer ",": Omarchy's Super+Space menu
+  launch = "M-space";
+  # app layer "p": Hyprspace's desktop overview (Hyper+O, bound in nixarchy.nix)
+  overview = "M-A-C-S-o";
+  # macro+S: Chrome new window (Hyper+S in hypr bindings.lua)
+  newtab = "M-A-C-S-s";
 in
 {
   # make palm rejection work with keyd

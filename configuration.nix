@@ -27,6 +27,8 @@
     ./ollama.nix
     ./home-assistant.nix
     ./backup.nix
+    # the desktop: Omarchy (Hyprland)
+    ./nixarchy.nix
   ];
 
   # todo nicer boot screen
@@ -226,16 +228,15 @@
   # ~60 MB of initrd per generation on a 950 MB ESP
   boot.loader.efi.canTouchEfiVariables = true;
 
-  # The early-boot settings nixarchy (nixarchy.nix) adds, here too, so every boot entry shares one
-  # initrd on the ESP instead of an extra ~60 MB copy for nixarchy.
+  # The early-boot settings nixarchy (nixarchy.nix) adds, as they were when it was a second boot entry beside GNOME.
+  # ponytail: leaving them to nixarchy changes the initrd (plymouth from the patched omarchy, a slightly different
+  # module list) and drops a duplicate 43 MiB omarchy; worth a try at a moment a broken boot can wait
   boot.plymouth = {
     enable = true;
     theme = "omarchy";
     themePackages = [ flakeInputs.nixarchy.packages.${pkgs.stdenv.hostPlatform.system}.omarchy ];
   };
   hardware.cpu.intel.updateMicrocode = true;
-  # nixarchy sets this line itself, and a second copy would make its initrd differ again
-  boot.extraModprobeConfig = lib.mkIf (!(config.programs.nixarchy.enable or false)) "options usbcore autosuspend=-1";
   # /bin and /usr/bin filled on demand, so #!/bin/bash and other FHS paths resolve (adds an initrd tmpfiles rule)
   services.envfs.enable = true;
   # nixarchy's initrd carries every storage/VM driver (for its installer images); it computes the list

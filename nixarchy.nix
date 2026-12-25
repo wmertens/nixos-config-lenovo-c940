@@ -1,4 +1,4 @@
-# The "nixarchy" boot entry: Omarchy 4.6 vendored for NixOS, https://github.com/olafkfreund/nixarchy
+# The desktop: Omarchy 4.6 vendored for NixOS, https://github.com/olafkfreund/nixarchy
 { config, flakeInputs, lib, pkgs, nixarchyPkgs, ... }:
 let
   # The screensaver draws every glyph from JetBrainsMono, which has no half-width katakana,
@@ -85,12 +85,7 @@ in
     ./nixarchy-apps.nix
   ];
 
-  # lets the `nixos` wrapper (flake.nix) switch back into this entry instead of the default
-  environment.etc.specialisation.text = "nixarchy";
-
-  # GDM (from gui.nix) as the login screen: Omarchy 4.6's SDDM theme took no input here
-  services.desktopManager.gnome.enable = lib.mkForce false;
-  services.gnome.gnome-browser-connector.enable = lib.mkForce false;
+  # GDM (gui.nix) as the login screen
   services.displayManager.defaultSession = "omarchy"; # the "Nixarchy" session
 
   # keep our zswap (configuration.nix)

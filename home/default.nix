@@ -148,7 +148,6 @@ rec {
   home.file.".inputrc".source = ./inputrc;
   home.file.".screenrc".source = ./screenrc;
   home.file.".vimrc".source = ./vimrc;
-  home.file.".local/share/gnome-shell/extensions/typer@wout".source = ./typer-extension;
   home.file.".ssh/config" = {
     target = ".ssh/config_source";
     onChange = "cp -f ~/.ssh/config_source ~/.ssh/config && chmod 400 ~/.ssh/config";
@@ -164,66 +163,7 @@ rec {
         ${extra}'';
   };
 
-  # run-or-raise gnome extension
-  home.file.".config/run-or-raise/shortcuts.conf".text = ''
-    # managed by home-manager
-    # The shortcuts may be defined in two ways:
-    #
-    # 1. Run-or-raise form: shortcut,launch-command,[wm_class],[title]
-    #        * wm_class and title are optional and case sensitive
-    #        * if none is set, lowercased launch-command is compared with lowercased windows wm_classes and titles
-    #
-    # 2. Run only form: shortcut,calculate 
-    #
-    # How to know wm_class? Alt+f2, lg, "windows" tab (at least on gnome)
-
-    # This line cycles any firefox window (matched by "firefox" in the window title) OR if not found, launches new firefox instance.
-    # <Super>f,firefox,,
-    # This line cycles any open gnome-terminal (matched by wm_class = Gnome-terminal on Ubuntu 17.10) OR if not found, launches new one.
-    #<Super>r,gnome-terminal,Gnome-terminal,
-
-    # You may use regular expression in title or wm_class.
-    # Just put the regular expression between slashes. 
-    # E.g. to jump to pidgin conversation window you may use this line
-    # (that means any windows of wm_class Pidgin, not containing the title Buddy List)"
-    # <Super>KP_1,pidgin,Pidgin,/^((?!Buddy List).)*$/
-
-    # Have the mail always at numpad-click.
-    # <Super>KP_2,chromium-browser --app=https://mail.google.com/mail/u/0/#inbox
-
-    <Super><Ctrl><Alt><Shift>Q,sqlitebrowser,,SQLite
-    <Super><Ctrl><Alt><Shift>K,code,code,,
-    # <Super><Ctrl><Alt><Shift>K,cursor,cursor,,
-    <Super><Ctrl><Alt><Shift>A,gnome-system-monitor,,
-    # <Super><Ctrl><Alt><Shift>T,konsole,org.kde.konsole,
-    <Super><Ctrl><Alt><Shift>T,ghostty,com.mitchellh.ghostty,
-    # <Super><Ctrl><Alt><Shift>T,kitty,kitty
-
-    # =============
-    # Run only form
-    # =============
-
-
-    # Search emoji/unicode, typed into the focused window via the typer@wout extension
-    <Super>period,${pkgs.wout-scripts}/bin/emoji
-
-    # focus the Slack tab in whichever Chrome profile has it
-    <Super><Ctrl><Alt><Shift>g,${pkgs.wout-scripts}/bin/slack-tab
-
-    # new terminal window (keyd macro+G)
-    <Super><Ctrl><Alt><Shift>D,ghostty +new-window
-    # keyd sends this for KF+D
-    <Super><Ctrl><Alt><Shift>C,${pkgs.google-chrome}/bin/google-chrome-stable,google-chrome
-    <Super><Ctrl><Alt><Shift>W,${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=hnpfjngllnobngcgfapefoaidbinmjnm,chrome-hnpfjngllnobngcgfapefoaidbinmjnm-Default,WhatsApp
-    <Super><Ctrl><Alt><Shift>B,${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=fmpnliohjhemenmnlpbfagaolkdacoja,/^chrome-fmpnliohjhemenmnlpbfagaolkdacoja-/,
-    <Super><Ctrl><Alt>A,${pkgs.google-chrome}/bin/google-chrome-stable --profile-directory=Default --app-id=cinhimbnkkaeohfgghhklpknlkffjgod,chrome-cinhimbnkkaeohfgghhklpknlkffjgod-Default,YouTube Music
-
-    # Blank lines are allowed. Line starting with "#" means a comment.
-    # Now delete these shortcuts and put here yours.
-    # How to know wm_class? Alt+f2, lg, "windows" tab (at least on Ubuntu 17.10)
-  '';
-
-  # Hyprland (nixarchy boot entry): the run-or-raise shortcuts above, cycling via the raise script.
+  # Hyprland: run-or-raise shortcuts, cycling via the raise script.
   # force: `omarchy refresh hyprland` replaces these with its templates; a switch puts them back
   home.file.".config/hypr/bindings.lua".force = true;
   home.file.".config/hypr/bindings.lua".text =
@@ -715,23 +655,7 @@ rec {
       <(cat "$f" 2>/dev/null || echo '{}') > "$tmp" && run mv "$tmp" "$f"
   '';
 
-  dconf.settings."org/gnome/shell/keybindings" = {
-    show-screenshot-ui = [
-      "Print"
-      "<Super><Ctrl><Alt><Shift>p"
-    ];
-  };
-
-  dconf.settings."org/gnome/desktop/peripherals/touchpad" = {
-    middle-click-emulation = true;
-  };
-
-  # Apple wireless keyboard has no NumLock key; with NumLock on, hid_apple turns UIOJKLM into a keypad.
-  dconf.settings."org/gnome/desktop/peripherals/keyboard" = {
-    remember-numlock-state = false;
-    numlock-state = false;
-  };
-
+  # GTK reads this in any session
   dconf.settings."org/gnome/desktop/interface" = {
     gtk-enable-primary-paste = true;
   };
@@ -768,12 +692,11 @@ rec {
     brightnessctl
     rofi
     rofimoji
-    wtype # emoji typing on Hyprland
+    wtype # emoji typing
     lguf-brightness
     google-chrome
     firefox
     sqlitebrowser
-    wmctrl
     nixpkgs-fmt
     nixfmt
     pavucontrol

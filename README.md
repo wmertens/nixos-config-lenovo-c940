@@ -15,7 +15,7 @@ profile is kept in `lenovo-c940.nix`).
 | `btrfs.nix` | Filesystem settings |
 | `keyd.conf` | keyd key remapping |
 | `bcachefs-swap.patch` | Patch adding swap file support to bcachefs-tools |
-| `home/` | home-manager config: dotfiles, Hyprland config, scripts (`home/scripts`), GNOME extension |
+| `home/` | home-manager config: dotfiles, Hyprland config, scripts (`home/scripts`), Omarchy bar plugins |
 | `nixos/`, `nixpkgs/` | Local package/service customisations on top of nixpkgs |
 | `secrets/` | Host-specific secrets (e.g. extra hosts) |
 | `disk-pw.jwe` | Encrypted disk password |

@@ -14,7 +14,7 @@
       inputs.flake-compat.follows = "flake-compat";
     };
     flake-compat.url = "github:edolstra/flake-compat";
-    # Omarchy 4.6 vendored for NixOS, as the "nixarchy" boot entry (nixarchy.nix)
+    # Omarchy 4.6 vendored for NixOS, the desktop (nixarchy.nix)
     nixarchy = {
       url = "github:olafkfreund/nixarchy/release";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -113,8 +113,8 @@
           function getLink() {
             realpath /nix/var/nix/profiles/per-user/$USER/profile
           }
-          # The system's Home Manager applies the home (each boot entry its own variant), so a
-          # switch is a system switch; a standalone one would activate the wrong variant.
+          # The system's Home Manager applies the home (with nixarchy's part), so a switch is a
+          # system switch; a standalone one would activate a home without it.
           if [ "$1" = switch ]; then
             shift
             exec ${nixos}/bin/nixos switch "$@"
@@ -143,12 +143,8 @@
         else
           action=switch
         fi
-        # stay in the specialisation we're running (nixarchy.nix writes the marker);
-        # a plain switch activates the default entry
-        spec=()
-        [ "$action" != boot ] && [ -e /etc/specialisation ] && spec=(--specialisation "$(cat /etc/specialisation)")
         set -x
-        sudo ${pkgs.nixos-rebuild}/bin/nixos-rebuild $action --flake ${flakePath} "''${spec[@]}" "$@"
+        sudo ${pkgs.nixos-rebuild}/bin/nixos-rebuild $action --flake ${flakePath} "$@"
         exitcode=$?
         set +x
         if [ $exitcode -eq 0 ]; then

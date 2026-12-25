@@ -73,7 +73,7 @@
   # requires "Bluetooth tethering" on in the phone
   # NM ignores the raw bnep interface (udev renames it too); it tethers via its own bluetooth device type.
   # phone-link: IP-less link held by the phone-lock service. phone-tether: never auto-activated;
-  # `nmcli connection up phone-tether` (or the GNOME button) switches to it, metric 900 > wifi 600.
+  # `nmcli connection up phone-tether` switches to it, metric 900 > wifi 600.
   # Both must go through NM: a raw BlueZ Network1.Connect would make NM's own connect fail ("in progress").
   networking.networkmanager.ensureProfiles.profiles.phone-link = {
     connection = { id = "phone-link"; type = "bluetooth"; autoconnect = false; };
@@ -128,11 +128,9 @@
         r=$(hcitool rssi $MAC 2>/dev/null | awk '{print $NF}')
         if [ -z "$r" ] || [ "$r" -lt "$T" ]; then n=$((n+1)); else n=0; fi
         if [ $n -eq 5 ]; then # 5x2s = 10s, rides out the phone's 60s link reset (~5s gap)
-          gdbus call --session --dest org.gnome.ScreenSaver --object-path /org/gnome/ScreenSaver \
-            --method org.gnome.ScreenSaver.Lock 2>/dev/null ||
-            # Omarchy (Hyprland): it needs the session's PATH and variables, which this service,
-            # started at login before the compositor, doesn't have. uwsm puts them in the user manager.
-            (
+          # omarchy-system-lock needs the session's PATH and variables, which this service,
+          # started at login before the compositor, doesn't have. uwsm puts them in the user manager.
+          (
               eval "$(systemctl --user show-environment |
                 grep -E '^(PATH|OMARCHY_PATH|WAYLAND_DISPLAY|HYPRLAND_INSTANCE_SIGNATURE)=' | sed 's/^/export /')"
               omarchy-system-lock
